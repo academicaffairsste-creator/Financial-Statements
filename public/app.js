@@ -1,4 +1,4 @@
-/* BIE front-end (vanilla JS) */
+/* FinLens front-end (vanilla JS) */
 const $ = (s, r = document) => r.querySelector(s);
 const view = $('#view');
 const fmt = (n) => (n || 0).toLocaleString('vi-VN');
@@ -17,7 +17,7 @@ const stopPoll = () => { clearInterval(poll); poll = null; };
 const S = {
   runId: null, profile: null, sheet: 0,
   form: { requirement: '', metrics: [], dimensions: [], audience: { position: '', title: '', seniority: '', degree: '' }, context: '' },
-  models: JSON.parse(localStorage.getItem('bie-models') || 'null') || ['sonnet', 'sonnet', 'sonnet', 'sonnet'],
+  models: ['sonnet', 'sonnet', 'sonnet', 'sonnet', 'sonnet', 'sonnet'],
 };
 
 // ---- Theme ----
@@ -74,7 +74,7 @@ function tagInput(host, key, suggestions) {
 }
 
 const modelOptions = (sel) => META.models.map((m) => `<option value="${m.id}" ${m.id === sel ? 'selected' : ''}>${esc(m.label)}</option>`).join('');
-const statusPill = (s) => ({ done: '<span class="pill ok">Hoàn thành</span>', running: '<span class="pill run"><span class="spin"></span> Đang chạy</span>', error: '<span class="pill err">Lỗi</span>', pending: '<span class="pill mut">Chờ</span>', partial: '<span class="pill mut">Dừng giữa chừng</span>', waiting: '<span class="pill warn">⚠ Chờ dữ liệu Version</span>', draft: '<span class="pill mut">Nháp</span>' }[s] || '');
+const statusPill = (s) => ({ done: '<span class="pill ok">Hoàn thành</span>', running: '<span class="pill run"><span class="spin"></span> Đang chạy</span>', error: '<span class="pill err">Lỗi</span>', pending: '<span class="pill mut">Chờ</span>', partial: '<span class="pill mut">Dừng giữa chừng</span>', waiting: '<span class="pill warn">⏸ Chờ chọn đối tượng báo cáo</span>', draft: '<span class="pill mut">Nháp</span>' }[s] || '');
 
 // ================= VIEW: RUN =================
 const openState = {};
@@ -93,8 +93,8 @@ async function vRun(id) {
     const prevScroll = window.scrollY;
     view.innerHTML = `
     <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-      <div><h2 style="margin:0">${esc(r.form?.requirement?.slice(0, 120) || r.file)}</h2><div class="sub" style="margin:4px 0 0">Run <code>${esc(r.id)}</code> · file <b>${esc(r.file)}</b> · output/${esc(r.id)}/</div></div>
-      <div>${statusPill(r.running ? 'running' : r.status)}</div></div>
+      <div><h2 style="margin:0">${esc(r.file || 'Lần chạy')}</h2><div class="sub" style="margin:4px 0 0">Run <code>${esc(r.id)}</code> · output/${esc(r.id)}/</div></div>
+      <div style="display:flex;gap:10px;align-items:center">${r.status === 'waiting' && !r.running ? '<button class="btn acc sm" id="pickaud">Chọn đối tượng báo cáo</button>' : ''}${statusPill(r.running ? 'running' : r.status)}</div></div>
     <div class="grid4">
       <div class="stat"><div class="k">Tổng token</div><div class="v">${fmt(t.total)}</div><div class="s">in ${fmt(t.input)} · out ${fmt(t.output)} · cache ${fmt(t.cacheRead + t.cacheCreate)}</div></div>
       <div class="stat"><div class="k">Context Window (chặng lớn nhất)</div><div class="v">${pct.toFixed(1)}%</div><div class="ctxbar"><i style="width:${pct}%"></i></div><div class="s">${fmt(t.maxContext)} / ${fmt(t.contextWindow)} token</div></div>
@@ -104,6 +104,7 @@ async function vRun(id) {
     ${r.stages.map((s, i) => stageCard(r, s, i)).join('')}`;
     window.scrollTo(0, prevScroll);
     bindRun(r);
+    { const pa = $('#pickaud'); if (pa) pa.onclick = () => openAudienceModal(r, { refresh: () => vRun(r.id) }); }
     if (!r.running) stopPoll();
   };
   await draw();
@@ -113,13 +114,14 @@ const encPath = (p) => p.split('/').map(encodeURIComponent).join('/');
 function fileChips(r, s, open) {
   const files = s.files || [], top = files.filter((f) => !f.includes('/')), nested = files.filter((f) => f.includes('/'));
   const chip = (f) => `<a href="#" data-file="${esc(f)}" data-sid="${s.id}" class="${f === 'result.md' && open ? 'on' : ''}" title="${esc(f)}">${esc(f.length > 46 ? '…' + f.slice(-44) : f)}</a>`;
-  const proj = (nested.find((f) => /^pbip\/[^/]+\//.test(f)) || '').match(/^pbip\/([^/]+)\//);
+  const isDoc = (f) => /\.(pdf|pptx|html)$/i.test(f);
+  const docs = top.filter(isDoc), view = top.filter((f) => !isDoc(f) && !/^(prompt|evaluator-prompt)\.md$/.test(f));
   const zips = [`<a class="zip" href="/api/runs/${r.id}/stages/${s.id}/result.md?download=1">⬇ result.md</a>`];
-  if (proj) zips.push(`<a class="zip" href="/api/runs/${r.id}/zip/${s.id}?dir=${encodeURIComponent('pbip/' + proj[1])}">⬇ Tải project PBIP (.zip)</a>`);
-  if (nested.length) zips.push(`<a class="zip" href="/api/runs/${r.id}/zip/${s.id}">⬇ Cả thư mục chặng (.zip)</a>`);
-  const refreshNote = proj ? `<p class="sub" style="margin:6px 0 0">💡 Lần đầu mở file <b>.pbip</b>: báo cáo sẽ trống số liệu — bấm <b>Home → Refresh (Làm mới)</b> một lần để nạp dữ liệu. Chuyển project sang máy khác: chạy <code>SetDataFolder.ps1</code> trong thư mục project.</p>` : '';
-  return `<div class="files">${top.map(chip).join('')}${zips.join('')}</div>${refreshNote}` +
-    (nested.length ? `<details class="nested"><summary>${nested.length} file trong thư mục con</summary><div class="files">${nested.slice(0, 80).map(chip).join('')}${nested.length > 80 ? `<span class="sub">…và ${nested.length - 80} file nữa (có trong file zip)</span>` : ''}</div></details>` : '');
+  const dl = docs.map((f) => /\.pdf$|\.html$/i.test(f) ? `<a class="zip" href="/api/runs/${r.id}/stages/${s.id}/${encPath(f)}?inline=1" target="_blank">👁 ${esc(f)}</a><a class="zip" href="/api/runs/${r.id}/stages/${s.id}/${encPath(f)}?download=1">⬇</a>` : `<a class="zip" href="/api/runs/${r.id}/stages/${s.id}/${encPath(f)}?download=1">⬇ ${esc(f)}</a>`).join('');
+  const pdf = docs.find((f) => /\.pdf$/i.test(f));
+  const warn = s.status === 'done' && /report/.test(s.id) ? (() => { return ''; })() : '';
+  return `${dl ? `<div class="files" style="margin-bottom:8px">${dl}</div>` : ''}${pdf ? `<details class="nested"><summary>Xem nhanh PDF ngay trên trang</summary><iframe class="rep-frame" loading="lazy" src="/api/runs/${r.id}/stages/${s.id}/${encPath(pdf)}?inline=1"></iframe></details>` : ''}<div class="files">${view.map(chip).join('')}${zips.join('')}</div>${warn}` +
+    (nested.length ? `<details class="nested"><summary>${nested.length} file trong thư mục con</summary><div class="files">${nested.slice(0, 80).map(chip).join('')}</div></details>` : '');
 }
 function verdictPill(s) {
   const e = s.evaluation; if (!e) return '';
@@ -163,8 +165,8 @@ function bindRun(r) {
   view.querySelectorAll('[data-toggle]').forEach((b) => (b.onclick = () => { const sid = b.dataset.toggle; const box = $(`[data-view="${sid}"]`, view); const show = box.hidden; openState[r.id + sid] = show; box.hidden = !show; b.textContent = show ? 'Thu gọn' : 'Xem kết quả'; if (show) load(sid, 'result.md'); }));
   view.querySelectorAll('[data-rerun]').forEach((b) => (b.onclick = async () => {
     const i = +b.dataset.rerun; const model = $(`select[data-model="${i}"]`, view).value;
-    const later = r.stages.length - i - 1;
-    const only = later > 0 ? !confirm(`Chạy lại chặng "${r.stages[i].name}" và ${later} chặng sau nó?\n\nOK = chạy từ chặng này đến hết · Hủy = chỉ chạy riêng chặng này`) : true;
+    const later = Math.max(0, 3 - i);
+    const only = i > 3 ? true : later > 0 ? !confirm(`Chạy lại chặng "${r.stages[i].name}" và ${later} chặng sau nó?\n\nOK = chạy từ chặng này đến hết · Hủy = chỉ chạy riêng chặng này`) : true;
     try { await jsend(`/api/runs/${r.id}/stages/${i}/rerun`, 'POST', { model, only }); vRun(r.id); } catch (e) { toast(e.message); }
   }));
 }

@@ -44,7 +44,7 @@ test('Cài dạng claude.cmd (npm) → chạy qua shell, giữ nguyên tham số
   delete process.env.CLAUDE_CLI;
 });
 
-test('Server: gợi ý Key Metrics/Dimension chạy qua CLI tìm thấy (không còn lỗi ENOENT) và /api/health báo đúng', { skip: !WIN, timeout: 60000 }, async () => {
+test('Server: chặng Thông tin công ty chạy qua CLI tìm thấy (không còn lỗi ENOENT) và /api/health báo đúng', { skip: !WIN, timeout: 60000 }, async () => {
   const d = path.join(tmp, 'fake2'); fs.mkdirSync(d, { recursive: true });
   fs.writeFileSync(path.join(d, 'fake.js'), "let s='';process.stdin.on('data',x=>s+=x).on('end',()=>{ if(process.argv.includes('--version')) return console.log('9.9.9 (fake)'); console.log(JSON.stringify({result:'[{\"name\":\"Doanh thu\",\"reason\":\"co ban\"},{\"name\":\"Loi nhuan\",\"reason\":\"hieu qua\"}]',usage:{input_tokens:5,output_tokens:5},total_cost_usd:0,modelUsage:{}}))})");
   fs.writeFileSync(path.join(d, 'claude.cmd'), '@echo off\r\nnode "%~dp0fake.js" %*\r\n');
@@ -56,7 +56,14 @@ test('Server: gợi ý Key Metrics/Dimension chạy qua CLI tìm thấy (không 
     for (let i = 0; i < 40; i++) { try { await get('/api/health'); break; } catch { await new Promise((r) => setTimeout(r, 250)); } }
     const h = JSON.parse((await get('/api/health')).body); assert.strictEqual(h.claude.found, true); assert.match(h.claude.version, /fake/);
     runId = JSON.parse((await get('/api/runs', {})).body).runId;
-    const r = await get(`/api/runs/${runId}/suggest`, { kind: 'metrics', model: 'haiku', form: { audience: { level: 'Manager' }, requirement: 'x', context: 'y' } });
-    assert.strictEqual(r.status, 200, r.body); assert.deepStrictEqual(JSON.parse(r.body).items.map((i) => i.name), ['Doanh thu', 'Loi nhuan']);
-  } finally { srv.kill(); if (runId) fs.rmSync(path.join(ROOT, 'output', runId), { recursive: true, force: true }); }
+    const XLSX = require('xlsx'); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['', 2019, 2020], ['Tổng cộng tài sản', 10, 12], ['Nợ phải trả', 4, 5], ['Vốn chủ sở hữu', 6, 7], ['Tổng cộng nguồn vốn', 10, 12]]), 'BS');
+    const xbuf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+    for (const k of ['bs', 'cf', 'pnl']) {
+      const fd = new FormData(); fd.append('file', new Blob([xbuf]), 'a.xlsx');
+      const u = await fetch(`http://127.0.0.1:${port}/api/runs/${runId}/fs/${k}/file`, { method: 'POST', body: fd }); assert.strictEqual(u.status, 200);
+    }
+    const st = await get(`/api/runs/${runId}/start`, { company: { name: 'Cty Test' } }); assert.strictEqual(st.status, 200, st.body);
+    let run; for (let i = 0; i < 60; i++) { run = JSON.parse((await get(`/api/runs/${runId}`)).body); if (run.stages[0] && run.stages[0].status !== 'running' && run.stages[0].status !== 'pending') break; await new Promise((r) => setTimeout(r, 500)); }
+    assert.strictEqual(run.stages[0].status, 'done', run.stages[0].error); assert.ok(!/ENOENT/.test(run.stages[0].error || ''));
+  } finally { srv.kill(); await new Promise((r) => setTimeout(r, 1200)); if (runId) { try { fs.rmSync(path.join(ROOT, 'output', runId), { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } catch {} } }
 });

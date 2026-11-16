@@ -1,38 +1,38 @@
-/* Thanh điều hướng ngang dùng chung cho mọi trang (Home nằm trong hero, các trang khác nằm ở đầu trang) */
+/* Thanh điều hướng ngang dùng chung + hero trang chủ (quả cầu xoay, tín hiệu sáng) */
 const NAV_ITEMS = [['home', 'Home'], ['analysis', 'Analysis'], ['run', 'Results'], ['skills', 'Stages & SKILLs'], ['memory', 'Memory'], ['history', 'History']];
+const LOGO_SVG = '<svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><circle cx="20" cy="20" r="17" stroke="currentColor" stroke-width="2.4" opacity=".9"/><path d="M11 26l6-7 5 4 7-10" stroke="var(--sig)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="29" cy="13" r="2.6" fill="var(--sig)"/></svg>';
 function navHTML(active) {
-  return `<header class="lp-nav"><a class="lp-logo" href="#home" aria-label="Transporter"><img class="lp-wide" src="/assets/logo/transporter-dark.png" alt="Transporter"><img class="lp-mark" src="/assets/logo/transporter-icon.png" alt=""></a>
+  return `<header class="lp-nav"><a class="lp-logo" href="#home" aria-label="FinLens">${LOGO_SVG}<span>Fin<b>Lens</b></span></a>
     <nav>${NAV_ITEMS.map(([v, t]) => `<a href="#${v}" data-v="${v}" class="${v === active ? 'on' : ''}">${esc(t)}</a>`).join('')}</nav>
     <a class="lp-quote" href="#analysis">+ New Analysis</a></header>`;
 }
+const ICO = {
+  bs: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>',
+  cf: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>',
+  pnl: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-9"/><path d="M15 6h6v6"/></svg>',
+  rep: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 12h6M10 16h6"/></svg>',
+};
 function homeHero() {
-  let n = ''; try { n = localStorage.getItem('bie-user') || ''; } catch {}
+  let n = ''; try { n = localStorage.getItem('fsa-user') || ''; } catch {}
   const first = n ? n.split(' ')[0] : '';
-  const imgs = ['truck-1', 'truck-2', 'truck-3'], pos = ['78% 50%', '62% 50%', '58% 50%'];
-  const flow = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="12" cy="18" r="2"/><path d="M7 6h10M6 8l5 8M18 8l-5 8"/></svg>';
   return `<section class="lp">
     ${navHTML('home')}
-    <div class="lp-body">
-      <div class="lp-copy"><div class="lp-eye">${first ? 'Welcome back, ' + esc(first) : 'SCM Dashboard'}</div>
-        <h2>From supply chain data to <em>decision-ready dashboards.</em><a class="lp-go" href="#analysis" aria-label="Bắt đầu">↗</a></h2>
-        <p>Upload your logistics, inventory or procurement data. BIE guides you from business context to a ready-to-use Power BI dashboard.</p>
-        <div class="lp-stats">
-          <div class="lp-stat">${flow}<strong>4-Stage Pipeline</strong><span>Context → Metrics → Data → Dashboard</span></div>
-          <div class="lp-stat"><b>4–6</b><strong>KPIs per Page</strong><span>Clear, focused view for every audience</span></div></div></div>
-      <div class="lp-art" id="lp-art">${imgs.map((s, k) => `<img src="/assets/hero/${s}.jpg" alt="" style="object-position:${pos[k]}" class="${k ? '' : 'on'}">`).join('')}
-        <div class="lp-dots">${imgs.map((s, k) => `<button type="button" aria-label="Ảnh ${k + 1}" class="${k ? '' : 'on'}"></button>`).join('')}</div></div>
+    <div class="lp-stage">
+      <div class="lp-pill"><i></i>${first ? 'Chào ' + esc(first) + ' · ' : ''}Financial Statement Analyzer</div>
+      <h2>Đọc <em>Báo cáo Tài chính</em><br>trong vài phút, không phải vài ngày</h2>
+      <p>Nạp Balance Sheet, Cash Flow và P&amp;L. Công thức tính bằng code, dữ liệu sai được cảnh báo ngay — rồi xuất báo cáo PDF / PowerPoint cho Chủ doanh nghiệp hoặc Nhà đầu tư.</p>
+      <div class="lp-cta"><a class="p" href="#analysis">Bắt đầu phân tích →</a><a class="g" href="#run">Xem kết quả gần nhất</a></div>
+      <div class="lp-globe"><canvas id="globe" aria-hidden="true"></canvas></div>
+      <div class="lp-card a"><div class="ic">${ICO.bs}</div><b>Balance Sheet</b><span>Cơ cấu, thanh khoản, đòn bẩy, chất lượng tài sản.</span></div>
+      <div class="lp-card b"><div class="ic">${ICO.cf}</div><b>Cash Flow</b><span>CFO, CFI, CFF, FCF và chất lượng lợi nhuận.</span></div>
+      <div class="lp-card c"><div class="ic">${ICO.pnl}</div><b>P&amp;L</b><span>Tăng trưởng, biên lợi nhuận, ROE theo DuPont.</span></div>
+      <div class="lp-card d"><div class="ic">${ICO.rep}</div><b>2 báo cáo</b><span>Một cho Chủ doanh nghiệp, một cho Nhà đầu tư.</span></div>
+      <div class="lp-bar"><div><b>3</b><small>Báo cáo tài chính</small></div><div><b>45+</b><small>Chỉ số tự tính</small></div><div><b>2</b><small>Đối tượng đọc</small></div><div><b>PDF · PPTX</b><small>Định dạng xuất</small></div></div>
     </div></section>`;
 }
-window.__lpSlider = function () {
-  const art = document.getElementById('lp-art'); if (!art || art.__s) return; art.__s = 1;
-  const im = [...art.querySelectorAll('img')], dt = [...art.querySelectorAll('.lp-dots button')]; let k = 0, tm;
-  const show = (j) => { k = j; im.forEach((x, q) => x.classList.toggle('on', q === j)); dt.forEach((x, q) => x.classList.toggle('on', q === j)); };
-  const reset = () => { clearInterval(tm); tm = setInterval(() => { if (!art.isConnected) return clearInterval(tm); if (!document.hidden) show((k + 1) % im.length); }, 5000); };
-  dt.forEach((b, q) => (b.onclick = () => { show(q); reset(); }));
-  reset();
-};
+window.__lpSlider = function () { window.__startGlobe && window.__startGlobe(document.getElementById('globe')); };
 
-/* Hiệu ứng thanh nav: viên vàng trượt mượt sang mục mới (FLIP) + viên mờ đi theo con trỏ khi rê chuột */
+/* Hiệu ứng thanh nav: viên trượt mượt sang mục mới (FLIP) + viên mờ đi theo con trỏ khi rê chuột */
 function initNavs() {
   document.querySelectorAll('.lp-nav nav').forEach((nav) => {
     const links = [...nav.querySelectorAll('a')], cur = nav.querySelector('a.on');

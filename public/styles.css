@@ -1,5 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&display=swap');
-/* Palette Altera: navy #1d1712 · slate #1E2A3A · gold #E9B04A · cream #F4EEE6 · grey #8D959E */
+/* Palette Altera: navy #1d1712 · slate #1E2A3A · gold var(--acc) · cream #F4EEE6 · grey #8D959E */
 :root{
   --bg:#F4F4F2;--shell:#F4F4F2;--card:#FFFFFF;--card2:#EDECE8;--ink:#14110F;--mut:#6F6A64;--line:#E3E0D9;
   --acc:#E9B04A;--acc2:#E3CB97;--acct:#8A6414;--on-acc:#1d1712;--accsoft:#F3EAD2;--ok:#2F9A70;--err:#C8483A;--dark:#1d1712;
@@ -149,7 +149,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .fnode.pop::after{content:"";position:absolute;inset:-2px;border-radius:22px;border:2px solid var(--ok);animation:ring 1.2s ease-out forwards;pointer-events:none}
 .fnode.pop{animation:pop .6s ease}
 .fnode.shake{animation:shake .5s}
-@keyframes glow{0%,100%{box-shadow:0 0 0 0 rgba(233,176,74,0),0 0 16px rgba(233,176,74,.35)}50%{box-shadow:0 0 0 6px rgba(233,176,74,.14),0 0 38px rgba(233,176,74,.65)}}
+@keyframes glow{0%,100%{box-shadow:0 0 0 0 rgba(var(--acc-rgb),0),0 0 16px rgba(var(--acc-rgb),.35)}50%{box-shadow:0 0 0 6px rgba(var(--acc-rgb),.14),0 0 38px rgba(var(--acc-rgb),.65)}}
 @keyframes ring{from{opacity:.9;transform:scale(1)}to{opacity:0;transform:scale(1.22)}}
 @keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.07)}100%{transform:scale(1)}}
 @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
@@ -385,7 +385,7 @@ ul.miss{margin:6px 0 0;padding-left:20px}ul.miss li{margin:3px 0;font-size:13px}
 /* ---- cổng kiểm chứng (Evaluator) ---- */
 .rb-gate{display:flex;flex-direction:column;gap:8px;margin-top:2px}
 .rb-chk{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;cursor:pointer}
-.rb-chk input{width:auto;accent-color:var(--accent,#E9B04A)}
+.rb-chk input{width:auto;accent-color:var(--accent,var(--acc))}
 .rb-m[hidden]{display:none}
 .verdict{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--card2);white-space:nowrap}
 .verdict.pass{color:#1f9d55}.verdict.fail{color:#d64545}.verdict.warn{color:#c98a12}

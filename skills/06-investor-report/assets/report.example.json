@@ -1,0 +1,31 @@
+{
+  "audience": "investor",
+  "title": "Báo cáo tài chính dành cho Nhà đầu tư",
+  "subtitle": "Tên công ty — kỳ 2015–2019",
+  "headline": "ROE kỳ cuối {M30} chủ yếu đến từ đòn bẩy; chất lượng lợi nhuận cần theo dõi qua dòng tiền.",
+  "kpis": [
+    { "code": "M30", "note": "ROE theo DuPont 3 bước" },
+    { "code": "M17", "note": "Vay (ngắn + dài hạn) / vốn chủ sở hữu" }
+  ],
+  "sections": [
+    {
+      "title": "Sinh lời và DuPont",
+      "message": "ROE {M30} so với {M30:prev} kỳ trước; vòng quay tài sản và đòn bẩy là hai động lực chính.",
+      "chart": "dupont_roe",
+      "bullets": ["Biên ròng {M28}.", "Đòn bẩy (equity multiplier) {M29}."]
+    },
+    {
+      "title": "Cấu trúc vốn",
+      "message": "Tỷ trọng vốn chủ sở hữu thay đổi qua các kỳ.",
+      "chart": "funding_struct",
+      "bullets": ["Vay / vốn chủ sở hữu {M17}."]
+    }
+  ],
+  "risks": [
+    { "text": "Phụ thuộc đòn bẩy để duy trì ROE", "level": "medium", "codes": ["M17"] }
+  ],
+  "actions": [
+    { "text": "Theo dõi khả năng thanh toán lãi vay", "why": "Hệ số thanh toán lãi vay {M3}", "priority": "1" }
+  ],
+  "assumptions": ["Chưa đánh giá định giá vì thiếu giá cổ phiếu.", "Số liệu lấy từ file người dùng nạp; không khuyến nghị mua/bán."]
+}

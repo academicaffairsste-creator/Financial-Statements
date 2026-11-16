@@ -1,19 +1,20 @@
-# BIE — Business Intelligence Engine
+# FinLens — Financial Statement Analyzer
 
-Ứng dụng web chạy cục bộ (Node.js, `http://localhost:6688`) biến **một file CSV/Excel** thành **project Power BI (PBIP)** qua 4 chặng, mỗi chặng là một **SKILL**:
+Ứng dụng web chạy cục bộ (Node.js, `http://localhost:6688`) phân tích **3 báo cáo tài chính** — *Balance Sheet, Cash Flow, P&L* — rồi xuất **2 báo cáo** cho **Chủ doanh nghiệp** và **Nhà đầu tư** (PDF và/hoặc PowerPoint).
 
 ```
-Business Context  →  Key Metrics  →  Data (ETL)  →  Dashboard (PBIP)
+Thông tin công ty → Balance Sheet → Cash Flow → P&L ─┬─► Báo cáo Chủ doanh nghiệp
+                                                       └─► Báo cáo Nhà đầu tư
 ```
 
-Model (Claude, qua `claude` CLI) lo phần suy luận; **script xác định** lo phần phải chính xác: làm sạch dữ liệu, sinh DAX, dựng PBIP, kiểm tra cấu trúc. Giao diện tiếng Việt, thuật ngữ chuyên ngành giữ tiếng Anh.
+Model (Claude, qua `claude` CLI) lo phần **diễn giải**; **code xác định** lo phần phải chính xác: đọc file, kiểm tra dữ liệu, **tính mọi chỉ số** (công thức lấy từ file Excel mẫu), dựng PDF/PowerPoint. Model không tự gõ số — nó viết token `{M12}` và script thay bằng số thật.
 
 ## Yêu cầu
 
 - **Node.js ≥ 18** (đã thử trên Node 24)
 - **Claude Code CLI** (`claude`) đã cài và đăng nhập — server gọi `claude -p` để chạy model
-- **Power BI Desktop** (để mở kết quả `.pbip`); bật *Power BI Project (.pbip)* và *PBIR* trong *Options → Preview features* nếu bản của bạn còn yêu cầu
-- Windows / macOS / Linux (script `SetDataFolder.ps1` cần PowerShell)
+- **Microsoft Edge hoặc Google Chrome** (để xuất PDF; không có thì vẫn ra file `.html` để tự In → Lưu PDF)
+- Windows / macOS / Linux
 
 ## Cài đặt và chạy
 
@@ -21,182 +22,115 @@ Model (Claude, qua `claude` CLI) lo phần suy luận; **script xác định** l
 npm install
 npm start            # http://localhost:6688
 npm test             # chạy bộ test (node --test)
+BIE_MOCK=1 npm start # chế độ giả lập: chạy hết luồng, không gọi model, không tốn token
 ```
-
-Biến môi trường:
 
 | Biến | Tác dụng |
 |---|---|
 | `PORT` | Đổi cổng (mặc định 6688) |
-| `BIE_MOCK=1` | Chế độ giả lập: không gọi model thật (để thử giao diện/luồng) |
-| `BIE_SKIP_SCHEMA=1` | Bỏ qua bước tải schema Microsoft khi kiểm tra PBIP (chạy offline / test) |
-| `BIE_MOCK_FAIL=N` | (chỉ để thử, cùng `BIE_MOCK=1`) N lần Evaluator đầu tiên sẽ chấm trượt |
+| `BIE_MOCK=1` | Chế độ giả lập (không gọi model, không ghi MEMORY.md) |
+| `CLAUDE_CLI` | Đường dẫn tới `claude` nếu không nằm trong PATH |
+| `BIE_BROWSER` | Đường dẫn Edge/Chrome dùng để xuất PDF |
 
 ## Cách dùng
 
-1. Mở trang **Analysis** và đi qua 4 bước (có thể làm **theo thứ tự bất kỳ**):
-   1. *Business Context* — ngữ cảnh doanh nghiệp và yêu cầu phân tích (gõ hoặc nạp file `.md/.pdf/.docx`). Có nút **tải file mẫu Word** (`.docx`, 2 phần: Ngữ cảnh / Yêu cầu); nạp file mẫu vào ô nào BIE cũng tự tách đúng phần.
-   2. *Key Metrics* — khai báo **người xem trực tiếp (Direct, bắt buộc)**: phòng ban, vị trí, level, **giới tính, học vấn**, thâm niên; và **người xem gián tiếp (Indirect, không bắt buộc, có thể nhiều người)**. Mỗi nhóm có **file mẫu `.docx` tải về điền** (Direct: ghi chú về người đọc + các dòng "Nhãn: giá trị"; Indirect: bảng nhiều người) — tải file lên thì form được điền sẵn / tự tạo thẻ cho từng người, phần ghi chú tự do được đưa vào prompt. Sau đó chọn chỉ số / kỳ so sánh (YoY, MoM, QoQ, DoD) / dimension (có nút gợi ý).
-   3. *Data (ETL)* — xem tình trạng dữ liệu; làm sạch chạy khi bạn bấm chạy.
-   4. *Dashboard* — chọn **template mẫu** (trong `templates/`) **hoặc tải template `.pbix` của bạn** (PBIR, < 100MB); ngôn ngữ dashboard; **xem trước & duyệt bố cục** (xem bên dưới); giữ màu template hoặc dùng 5 màu của bạn.
-2. Chọn model cho từng chặng, rồi **Chạy chặng này** hoặc **Chạy tất cả 4 chặng**. Nếu thiếu thông tin cho chặng đang chạy, một bảng cảnh báo cho phép *Vẫn chạy* hoặc *Quay lại bổ sung*.
-3. Xem kết quả ở trang **Results** (mỗi chặng có `result.md`, file phụ, nút tải `.zip`). Trang **Home** hiển thị luồng 4 chặng: đang chạy, xong, lỗi (bấm vào để xem chi tiết lỗi).
-4. Giải nén project PBIP, mở file `.pbip`.
+1. **Home**: quả cầu tín hiệu, workflow và các lần chạy. Nút mặt trăng/mặt trời ở thanh trên đổi giao diện **tối (tín hiệu đỏ)** / **sáng (ánh vàng nhạt)**.
+2. **Analysis** (5 bước):
+   1. **Thông tin công ty**: tên, ngành, điều chủ doanh nghiệp / nhà đầu tư muốn biết, giá cổ phiếu (tuỳ chọn để tính P/E, P/B), file mô tả (tuỳ chọn).
+   2. **Balance Sheet**, 3. **Cash Flow**, 4. **P&L**: kéo thả file Excel/CSV.
+      - File có **nhiều sheet hoặc nhiều bảng** → hiện hộp chọn, bạn chọn **đúng 1** bảng (có gợi ý "Đề xuất", đánh dấu sheet ẩn và "bảng tính sẵn").
+      - Code kiểm tra ngay: bảng cân đối có cân không, cộng dồn, ô không phải số, thiếu dòng/kỳ, **đối chiếu chéo** (tiền CF = tiền BS, lãi trước thuế P&L = CF…).
+      - Cảnh báo hiện thành danh sách; bấm một cảnh báo để **nhảy tới ô liên quan** và **sửa trực tiếp** trong lưới (sửa số, đổi tên dòng, thêm/xóa dòng, xóa kỳ, đổi đơn vị). Mỗi lần sửa tự lưu và kiểm tra lại.
+   5. **Chạy workflow**: kiểm tra tổng, chọn model từng chặng, bật/tắt Evaluator, bấm chạy.
+3. **Workflow** chạy Company → Balance Sheet → Cash Flow → P&L rồi **dừng**: hộp thoại hỏi *"Bạn muốn tạo báo cáo cho ai?"* (Chủ doanh nghiệp / Nhà đầu tư) và định dạng (PDF / PowerPoint). Xong một báo cáo, hệ thống hỏi **tạo tiếp báo cáo còn lại**.
+4. **Results**: xem `result.md` từng chặng, tải/xem PDF, tải PowerPoint. **Stages & SKILLs**: nạp/sửa SKILL. **Memory**: sửa `CLAUDE.md`, `MEMORY.md`. **History**: các lần chạy.
 
-### Bố cục dashboard: xem trước, góp ý, duyệt (mục 4.3)
+> Sai dữ liệu vẫn chạy được (có xác nhận); chỉ số liên quan sẽ được gắn `[Dữ liệu chưa chắc chắn]`.
 
-Trước khi chạy chặng 4, bấm **Đề xuất bố cục**: AI (có quy tắc kiểm tra bằng code) đề xuất **số trang và biểu đồ từng trang** theo câu chuyện *tổng quan → xu hướng → so sánh/phân rã → chi tiết*, bám các trang của template.
+## Công thức (bám file Excel mẫu)
 
-- Template quyết định **số ô biểu đồ, vị trí và loại** của mỗi trang. Template chỉ 1 trang mà cần nhiều trang → **nhân bản trang** (mỗi bản giữ đúng số biểu đồ của trang gốc).
-- Màn hình review hiển thị sơ đồ từng trang + bảng biểu đồ: đổi loại (trong cùng họ: cột/thanh/đường/vùng, pie/donut), sửa tiêu đề, đặt **Top N**, bỏ ô, ghi **góp ý cho từng biểu đồ** hoặc góp ý chung rồi **Cập nhật theo góp ý** để AI sửa. Khi hài lòng bấm **Duyệt**.
-- **Giới hạn số giá trị hiển thị**: nếu chiều có quá nhiều giá trị (vd. 42 sản phẩm trên cột/thanh ≤ 12–15, donut ≤ 5) → tự đề xuất Top N (hoặc đổi chiều ít giá trị cho donut). Top N làm bằng measure xếp hạng (DAX do script sinh), tiêu đề nên ghi "Top N".
-- Bản đã duyệt lưu ở `00-input/dashboard-plan.json` và được đưa vào prompt chặng 4 như **hợp đồng** (số trang, ô, loại, Top N, tiêu đề); Evaluator có tiêu chí kiểm tra tuân thủ. Đổi chỉ số/chiều/template/ngôn ngữ sau khi duyệt → bố cục báo "không còn khớp".
-- Template của riêng bạn: file `.pbix` phải lưu ở **PBIR** (Options → Preview features → *Store reports using enhanced metadata format (PBIR)*); file hỏng/sai định dạng bị từ chối kèm hướng dẫn.
+Chi tiết ở [knowledge-base/rulesets/fs-formulas.md](knowledge-base/rulesets/fs-formulas.md); logic ở `lib/fs-calc.js`. Đã đối chiếu từng chữ số với `data/Financial Statements 1.xlsx`:
 
-### Cài đặt trên máy khác & tự cập nhật
+- **Thanh khoản**: NWC, hệ số thanh toán hiện hành, thanh toán lãi vay · **Hiệu quả**: vòng quay phải thu / tồn kho / tài sản, DSO, DIO (360 ngày; số dư bình quân)
+- **Đòn bẩy**: hệ số nợ, vay/tài sản, vay/vốn chủ · **Sinh lời**: biên gộp, EBIT, ROS, ROA, ROE, EPS, thuế suất
+- **Dòng tiền**: CFO/Doanh thu, FCF, FCF/CFO, chuyển đổi lợi nhuận thành tiền, dòng tiền cộng dồn · **Tăng trưởng**: doanh số, lãi, tài sản
+- **Cơ cấu & chất lượng** (common-size, FSR): phải thu/doanh số, tồn kho/doanh số, tài sản mềm, dồn tích · **DuPont 3 và 5 bước**
+- **Định giá** (P/E, P/B) chỉ khi người dùng nhập giá cổ phiếu
 
-**Cài một dòng lệnh** (Windows PowerShell; cần Git, Node.js 18+, và Claude Code CLI `claude` để chạy model thật):
-```powershell
-irm https://raw.githubusercontent.com/fuku-tn/BIE/main/install.ps1 | iex
-```
-Repo riêng tư: dùng token **chỉ có quyền đọc** repo này (GitHub → Settings → Developer settings → Fine-grained tokens → Repository access = repo BIE, Permissions → Contents = Read-only, đặt hạn ngắn):
-```powershell
-powershell -c "$env:KIT_TOKEN='<TOKEN>'; $h=@{Authorization=""Bearer $env:KIT_TOKEN""}; irm -Headers $h https://raw.githubusercontent.com/fuku-tn/BIE/main/install.ps1 | iex"
-```
-Token được lưu ở `.bie-token` (đã gitignore) chỉ để chức năng cập nhật dùng lại; không ghi vào URL hay `.git/config`.
+## Báo cáo đầu ra
 
-**Thông báo phiên bản mới:** BIE định kỳ (mỗi ~20 phút và khi mở) so sánh với `origin/main` trên GitHub. Có commit mới → nút **⬆ Có bản mới** ở thanh trên + cửa sổ liệt kê thay đổi. Bấm **Cập nhật ngay** → server mở một cửa sổ terminal chạy `update.ps1`: dừng server → `git pull --ff-only` → `npm install` (chỉ khi thư viện đổi) → chạy lại BIE và mở trình duyệt. Dữ liệu/kết quả trong `output/` được giữ nguyên.
-- Không cập nhật khi đang có flow chạy; nếu bạn đã sửa file đã theo dõi trong thư mục BIE thì dừng lại và báo (không ghi đè).
-- Cần bản **clone git** (không phải tải .zip). Tự mở terminal hiện hỗ trợ Windows; hệ khác hiển thị lệnh để chạy tay.
-- Người phát hành chỉ cần **push lên `main`** — máy khác sẽ nhận thông báo.
-
-### Cổng Version (Budget / Target / Forecast…)
-
-Nếu ở Key Metrics bạn chọn so sánh với **Version**, flow có một nhánh kiểm tra riêng:
-`Data (ETL) → [Version check] → quay lại Key Metrics → Dashboard → Output` (đường nối vàng quay ngược trên workflow).
-- Sau Data (ETL), BIE tìm dữ liệu Version trong dữ liệu đã làm sạch (cột như `Revenue Budget`, `Forecast`…). **Đủ** → chạy tiếp.
-- **Thiếu** → flow **tạm dừng** (trạng thái "Chờ dữ liệu Version", chuông thông báo báo ngay) và hiện cửa sổ: tải **file mẫu .xlsx** (đã điền sẵn tên chỉ số + Version bạn chọn) → điền → tải lên. File được kiểm tra (thiếu cột, chưa điền số, Version còn thiếu…).
-- Có dữ liệu → script sinh measure Version (`<Chỉ số> <Version>`, `… vs <Version>`, `… vs <Version> %`; DAX do script viết, bảng `Versions` nối Calendar) rồi chạy tiếp Dashboard + Output.
-- Không có dữ liệu → bấm "Tiếp tục không có dữ liệu": hiện cảnh báo **số liệu so sánh Version sẽ không có / không chính xác**; chặng Dashboard được dặn không tạo so sánh Version và kết quả có cảnh báo.
-- Số Version được so với thực tế **theo thời gian** (Calendar), chưa theo chiều khác (vùng, sản phẩm…).
-
-### Lần đầu mở PBIP: bấm Refresh
-
-Project PBIP **không lưu sẵn dữ liệu đã nạp**, nên lần đầu mở báo cáo sẽ **trống số liệu** — bấm **Home → Refresh (Làm mới)** một lần là có số. Nếu Refresh báo không thấy file (đã chuyển project sang máy/thư mục khác), chạy trong thư mục project:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\SetDataFolder.ps1
-```
-
-Script đặt lại tham số `DataFolder` về thư mục `data` cạnh file `.pbip`.
-
-## Tùy chọn: Kiểm chứng độc lập & tự sửa (Evaluator)
-
-Bật ở thanh chạy (`Kiểm chứng độc lập & tự sửa`). Sau mỗi chặng, **một lượt model riêng, chỉ đọc** chấm kết quả theo danh sách tiêu chí nghiệm thu (AC) trong `skills/<chặng>/assets/evaluator.md`:
-
-- Trượt AC **critical** → chặng tự chạy lại, kèm phản hồi cụ thể, **tối đa 2 lần** (tổng 3 lần). Lỗi script cũng được chạy lại.
-- Hết lượt vẫn trượt → chặng báo lỗi (kết quả vẫn nằm trên đĩa để xem); chi tiết ở `evaluation.md`.
-- Evaluator lỗi/không trả JSON hợp lệ → **không chặn** chặng. Verdict cuối cùng do code tính từ từng AC, không tin trường `verdict` của model.
-- Tốn thêm token (tính vào tổng của phiên). Mặc định tắt.
-
-## Cách BIE giữ chất lượng
-
-| Cơ chế | Mô tả |
-|---|---|
-| **EDA tất định** (`lib/eda.js`) | Tính trên dữ liệu đã làm sạch: phân phối, ngoại lệ, xu hướng/MoM/YoY, mùa vụ, cơ cấu theo nhóm, tập trung, tương quan, chất lượng. Mỗi phát hiện có mã `F#`, chèn vào prompt chặng 1, 2, 4; Business Context phải trích `F#` làm bằng chứng và `post.js` kiểm tra mã có thật. |
-| **Hồ sơ người xem** (`lib/audience.js`) | Từ level + thâm niên, **code** tính nhóm người xem, số KPI/trang, số trang, mức chi tiết; chèn vào prompt và cảnh báo ở chặng 4 nếu dashboard lệch. |
-| **Knowledge base** (`knowledge-base/rulesets/`) | Ruleset chọn KPI, thủ pháp DAX, thiết kế mô hình, chọn biểu đồ. SKILL khai báo `knowledge: a, b` trong frontmatter để nạp. |
-| **Validator PBIP** (`validate_build.js`) | Kiểm tra cơ học bản build: JSON/BOM, TMDL, đường dẫn, tham chiếu cột/measure có tồn tại, quan hệ, 4–6 thẻ KPI/trang… Lỗi cứng làm chặng 4 báo lỗi. |
-| **Evaluator** | Xem phần trên. |
+- Chủ doanh nghiệp: tóm tắt điều hành (4–6 thẻ KPI), an toàn tài chính, dòng tiền, vốn lưu động, **hành động ưu tiên**.
+- Nhà đầu tư: sinh lời & DuPont, chất lượng lợi nhuận, cấu trúc vốn, **luận điểm + rủi ro**, định giá nếu có.
+- Biểu đồ theo **IBCS** (không trục Y, nhãn trực tiếp, gốc 0, ≤4 phân đoạn), màu theo `Image/color-1.jpg`. File: `Bao-cao-Chu-doanh-nghiep.(pdf|pptx|html)`, `Bao-cao-Nha-dau-tu.(pdf|pptx|html)` trong `output/<run-id>/05-…` và `06-…`.
 
 ## Cấu trúc thư mục
 
 ```
-server.js                 Express: API, ghép prompt, chạy CLI/script, orchestration
-public/                   Giao diện (home.js, analysis.js, app.js, styles.css)
+server.js                    API + điều phối luồng (Company → BS → CF → P&L → nhánh báo cáo)
 lib/
-  pbix-template.js        Đọc .pbix mẫu, sinh manifest cho prompt, áp template khi dựng PBIP
-  eda.js                  EDA tất định → danh sách phát hiện F#
-  audience.js             Hồ sơ người xem tính bằng code
-  evaluator.js            AC, gom bằng chứng, dựng prompt, phân tích verdict
-skills/<NN-chặng>/
-  SKILL.md                Hướng dẫn cho model (frontmatter: name, title, description, handoff?, knowledge?, tools?)
-  references/             Tài liệu tham chiếu (tiêu chuẩn, schema, mẫu công thức)
-  assets/                 Khung output, ví dụ, evaluator.md (AC)
-  scripts/                pre.js (chạy TRƯỚC model) / post.js (chạy SAU model)
-knowledge-base/rulesets/  Ruleset tri thức nạp theo SKILL
-templates/                Template Power BI (.pbix) để người dùng chọn ở chặng Dashboard
-documents/                Tài liệu yêu cầu gốc (Analysis - layout, SKILL - Custom, IBCS - Standard)
-tests/                    Test (node --test)
-output/<run-id>/          Kết quả mỗi phiên (không commit)
-CLAUDE.md                 Quy định nạp vào mọi chặng (sửa được ở trang "Bộ nhớ")
-MEMORY.md                 Bộ nhớ tích lũy qua các lần chạy
-```
-
-Kết quả một phiên:
-
-```
-output/<run-id>/
-  00-input/      dữ liệu, ngữ cảnh, yêu cầu, profile.json, eda/ (eda.md, eda.json)
-  01-business-goal/   result.md, business-goal.md, business-goal-check.md
-  02-key-metrics/     result.md, metrics-spec.json, measures.json, measures.dax
-  03-data-etl/        result.md, clean/*.csv, data-checks.json, model-spec.json
-  04-dashboard-pbip/  result.md, dashboard-spec.json, pbip-validation.md, pbip/<Tên>/
-  (mỗi chặng có thể có) prompt.md, metrics.json, pre.log, post.log, evaluation.md/json
+  fs-parse.js                đọc Excel/CSV, dò sheet / Excel Table / khối, nhận diện dòng chuẩn
+  fs-validate.js             kiểm tra thiếu/sai/lệch + đối chiếu chéo 3 báo cáo
+  fs-calc.js                 công thức, mã M#
+  fs-tokens.js               thay token {M#} bằng số thật
+  fs-store.js                lưu/nạp dữ liệu 3 báo cáo của một lần chạy
+  fs-stage.js  fs-report.js  pre/post dùng chung; dựng HTML, PDF (Edge/Chrome), PowerPoint (pptxgenjs)
+  evaluator.js               Evaluator độc lập (cổng kiểm chứng)
+  claude-cli.js  updater.js  gọi Claude CLI; tự cập nhật từ GitHub
+skills/                      01-company · 02-balance-sheet · 03-cash-flow · 04-pnl · 05-owner-report · 06-investor-report
+  <chặng>/SKILL.md  references/  assets/  scripts/(pre.js, post.js)
+knowledge-base/rulesets/     fs-formulas.md · fs-reading.md · fs-ibcs.md
+public/                      giao diện (index.html, theme.css, globe.js, hero.js, home.js, analysis.js, app.js …)
+data/                        file Excel mẫu
+documents/                   Brief_Web_App.docx · SKILL - Custom.docx · IBCS - Standard.docx
+Image/                       color-1.jpg (bảng màu) và ảnh mẫu giao diện
+tests/                       npm test
+output/<run-id>/             00-input/ (fs/, fs-src/) và thư mục từng chặng
+CLAUDE.md  MEMORY.md         quy định + bộ nhớ, nạp vào mọi chặng
 ```
 
 ### Giao thức giữa các chặng
-
-- Kết quả chính mỗi chặng là `result.md`. File phụ được model xuất bằng khối `<<<FILE: ten-file.json>>> … <<<END FILE>>>`; server tách thành file thật (đuôi `.json .md .dax .csv .txt .tmdl .m .sql`).
-- File nêu trong `handoff:` của SKILL được tự nạp vào prompt các chặng sau.
-- Tên cột/bảng/measure/dimension phải **giữ nguyên từng ký tự** xuyên suốt các chặng.
-- **Công thức DAX do script sinh** từ `metrics-spec.json`; model không tự gõ DAX rời rạc.
+- Mỗi chặng ghi `result.md` + file phụ vào `output/<run-id>/<NN-chặng>/`. Chặng sau đọc `result.md` của các chặng trước.
+- `pre.js` (trước model): kiểm tra dữ liệu + tính chỉ số → in Markdown đưa vào prompt, ghi `metrics.json`, `data-checks.json`.
+- `post.js` (sau model): thay token `{M#}`, kiểm tra mã `M#` có thật; chặng báo cáo dựng PDF/PPTX từ `report.json`.
+- Model xuất file phụ bằng khối `<<<FILE: ten-file.json>>> … <<<END FILE>>>`.
 
 ## Quản lý SKILL
 
-Trang **Skills** cho sửa `SKILL.md` ngay trên web và **kéo thả** để thay SKILL của một chặng: file `.zip`/`.skill`, một thư mục skill (có `SKILL.md`), hoặc trực tiếp `SKILL.md`. Bản cũ được sao lưu trong `skills/_backup/`.
+Mỗi chặng có SKILL riêng (`SKILL.md`, `references/`, `assets/`, `scripts/`). Nạp/sửa ở trang **Stages & SKILLs** (kéo thả `.zip`/`.skill`/thư mục/`SKILL.md`; bản cũ được sao lưu ở `skills/_backup/`). **Thiếu SKILL (không có / rỗng / còn `PLACEHOLDER`) → web không cho chạy chặng đó**, có thanh cảnh báo và nhãn trên workflow.
 
-## Template Power BI
+**Phát cho học viên (để họ tự tạo SKILL):** chép thư mục dự án, thay nội dung từng `skills/<chặng>/SKILL.md` bằng một dòng `PLACEHOLDER`, và hướng dẫn họ nạp SKILL của mình ở trang Stages & SKILLs. Web sẽ báo thiếu SKILL cho tới khi nạp.
 
-Đặt file `.pbix` (định dạng PBIR) vào `templates/` (kể cả trong thư mục con). Khi người dùng chọn một template, chặng 4 giữ nguyên giao diện (nền, hình, logo, nút chuyển trang, màu, định dạng biểu đồ) và **gắn lại dữ liệu của người dùng** vào các biểu đồ; phần không phù hợp bị loại. Luôn tuân theo quy tắc **mỗi trang chỉ 4–6 thẻ KPI** (tối đa 6) dù template gốc có nhiều hơn. Chi tiết xem [templates/README.md](templates/README.md).
+## Evaluator (tuỳ chọn)
 
-## Thư viện thành phần (component library)
+Bật ở bước 5 của Analysis: một lượt model **độc lập, chỉ đọc** chấm từng chặng theo tiêu chí nghiệm thu trong `skills/<chặng>/assets/evaluator.md` (AC `[C]` = critical). Trượt critical → chạy lại kèm phản hồi (tối đa 2 lần). Tốn thêm token.
 
-`component-library/` chứa các biểu đồ **bóc từ chính template của bạn** (chỉ những loại biểu đồ có thật trong template, không thêm loại khác): mỗi mẫu là một `visual.json` đã gỡ ràng buộc dữ liệu cũ, thay bằng "vai trò" (Category, Y, Values…) để gắn lại vào cột/measure của người dùng.
+## Cài đặt trên máy khác & tự cập nhật
 
-```bash
-node scripts/build-components.js                     # bóc lại thư viện từ templates/ → component-library/ (CATALOG.md liệt kê mẫu)
-node scripts/build-gallery.js <project-pbip> [out]   # gắn mọi mẫu vào dữ liệu thật, xếp 6 mẫu/trang để mở thử trong Desktop
+**Cài một dòng lệnh** (Windows PowerShell; cần Git, Node.js 18+, và Claude Code CLI):
+```powershell
+irm https://raw.githubusercontent.com/fuku-tn/BIE/main/install.ps1 | iex
 ```
-
-“PASS” trong `CATALOG.md` chỉ là kiểm tra cơ học; mẫu chỉ được coi là đã kiểm chứng khi mở được trong Power BI Desktop.
-
-## Script và test
-
-```bash
-node skills/04-dashboard-pbip/scripts/validate_build.js <thư-mục-project-pbip>   # exit 1 nếu có lỗi cứng
-node skills/04-dashboard-pbip/scripts/validate_schema.js <thư-mục-project-pbip>  # kiểm tra schema Microsoft (cần mạng)
-npm test
-```
-
-Bộ test (`tests/`) gồm: làm sạch dữ liệu (CSV `;`, số kiểu `1.234,56`, ngày `dd/mm/yyyy`, tiêu đề gộp, PK/FK lệch định dạng, bảng rộng, tiêu đề tiếng Việt), sinh DAX, dựng PBIP ở ba chế độ (không template / `sale` / `hr`), validator, EDA, hồ sơ người xem, Evaluator. Test chạy offline, không gọi model.
+Repo riêng tư: dùng token **chỉ có quyền đọc** (Contents = Read-only, hạn ngắn); token lưu ở `.bie-token` (đã gitignore).
+Có commit mới trên `origin/main` → nút **⬆ Có bản mới** ở thanh trên; cập nhật không chạy khi đang có flow, và không ghi đè file bạn đã sửa.
+> Lưu ý: URL/tên repo trong `install.ps1`, `update.ps1` vẫn là tên cũ — đổi khi bạn đổi tên repo.
 
 ## Xử lý sự cố
 
 | Triệu chứng | Cách xử lý |
 |---|---|
-| Mở PBIP thấy trống số liệu | Bình thường — bấm **Refresh** một lần |
-| Refresh báo không tìm thấy file | Chạy `SetDataFolder.ps1`, hoặc *Transform data → Edit parameters* → đặt `DataFolder` |
-| Chặng báo lỗi script | Mở chi tiết lỗi ở trang Home; xem `pre.log` / `post.log` trong thư mục chặng |
-| "Phiên này đang chạy một chặng" (409) | Đợi chặng đang chạy xong rồi chạy tiếp |
-| `Không chạy được claude CLI` | Cài và đăng nhập Claude Code CLI; kiểm tra lệnh `claude` chạy được trong terminal |
-| Số liệu lệch sau làm sạch | Xem `03-data-etl/data-checks.json` và mục "Hành động đã thực hiện" trong `result.md` |
-| Cổng 6688 bị chiếm | `PORT=6689 npm start` |
+| Không thấy bảng số liệu / "không tìm thấy hàng tiêu đề kỳ" | Bảng cần có hàng năm/quý (2019, 2020…) và cột tên chỉ tiêu bên trái; chọn bảng khác trong hộp chọn |
+| Chọn nhầm sheet (vd. `Ratio`, `Dupont`) | Đó là bảng tính sẵn — bấm **Đổi bảng**, chọn sheet có số gốc (`BS`, `PnL`, `CF`) |
+| Cảnh báo "không tìm thấy dòng …" | Đổi tên dòng tương ứng trong lưới cho đúng tên chuẩn (vd. "Tổng cộng tài sản") hoặc thêm dòng |
+| Không xuất được PDF | Cài Edge/Chrome hoặc đặt `BIE_BROWSER`; hoặc mở file `.html` rồi In → Lưu PDF |
+| Chặng báo lỗi script | Mở chi tiết lỗi ở Home; xem `pre.log` / `post.log` trong thư mục chặng |
+| "Phiên này đang chạy" (409) | Đợi chặng đang chạy xong |
+| `Không chạy được claude CLI` | Cài và đăng nhập Claude Code CLI; kiểm tra `claude` chạy được trong terminal |
+| Cổng 6688 bị chiếm | `PORT=6689 npm start` (app tự thử cổng kế tiếp) |
 
 ## Giới hạn hiện tại
 
-- Dữ liệu nhập: một file CSV/Excel mỗi phiên (nhiều sheet = nhiều bảng). Chưa kết nối trực tiếp CSDL.
-- PBIP dùng chế độ **Import** với dữ liệu CSV đã làm sạch (đường dẫn tuyệt đối qua tham số `DataFolder`).
-- EDA phân tích từng bảng riêng, chưa nối các bảng để phân tích chéo.
-- Evaluator là một model khác chấm — giảm sai sót nhưng không thay thế việc người dùng xem lại số liệu quan trọng.
-- Mô hình chỉ biết những gì có trong dữ liệu và thông tin bạn nhập; thiếu thì kết quả ghi `[Giả định]` / `[Thiếu thông tin]` thay vì bịa.
+- Mỗi báo cáo là **1 bảng** dạng kỳ nằm ngang (năm/quý) hoặc xoay dọc; chưa đọc báo cáo PDF scan.
+- Nhận diện dòng chuẩn dựa trên **tên chỉ tiêu tiếng Việt/Anh phổ biến**; tên lạ → đổi tên trong lưới.
+- Số ngày/kỳ = 360 (năm) hoặc 90 (quý) như Excel mẫu; chưa có chuẩn ngành để so sánh.
+- Chưa có Z-score, RSST accruals (cần giá thị trường/dữ liệu bổ sung); phần "Non-Financial" của sheet FSR không áp dụng.
+- Các lần chạy cũ (luồng Power BI) vẫn nằm trong `output/` nhưng không hiện trong giao diện mới.

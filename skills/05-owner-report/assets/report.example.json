@@ -1,0 +1,31 @@
+{
+  "audience": "owner",
+  "title": "Báo cáo tài chính dành cho Chủ doanh nghiệp",
+  "subtitle": "Tên công ty — kỳ 2015–2019",
+  "headline": "Thanh khoản kỳ cuối {M2} và dòng tiền tự do {M22}: cần ưu tiên an toàn tiền mặt trước khi mở rộng.",
+  "kpis": [
+    { "code": "M2", "note": "Dưới 1,0x nghĩa là tài sản ngắn hạn không đủ trả nợ ngắn hạn" },
+    { "code": "M22", "note": "Tiền còn lại sau đầu tư duy trì" }
+  ],
+  "sections": [
+    {
+      "title": "An toàn tài chính",
+      "message": "Hệ số thanh toán hiện hành cải thiện từ {M2:prev} lên {M2}.",
+      "chart": "liquidity",
+      "bullets": ["Hệ số nợ kỳ cuối {M13}, kỳ trước {M13:prev}.", "Tiền và tương đương tiền: {bs.cash}."]
+    },
+    {
+      "title": "Dòng tiền",
+      "message": "Dòng tiền hoạt động đủ tài trợ đầu tư trong kỳ cuối.",
+      "chart": "cash_flow",
+      "bullets": ["CFO kỳ cuối {cf.cfo}; FCF {M22}."]
+    }
+  ],
+  "risks": [
+    { "text": "Phụ thuộc vốn vay ngắn hạn", "level": "medium", "codes": ["M13"] }
+  ],
+  "actions": [
+    { "text": "Đàm phán kéo dài kỳ hạn khoản vay ngắn hạn", "why": "Hệ số thanh toán hiện hành chỉ {M2}", "priority": "1" }
+  ],
+  "assumptions": ["Số liệu lấy từ file người dùng nạp; dữ liệu đã được kiểm tra trước khi phân tích."]
+}
