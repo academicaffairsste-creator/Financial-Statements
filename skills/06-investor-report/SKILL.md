@@ -17,10 +17,10 @@ Nhà đầu tư cần biết **doanh nghiệp có đáng tin và bền vững kh
 | `SKILL.md` | Hướng dẫn này |
 | `references/` | `investor-guidance.md` — cách chọn nội dung và giọng văn |
 | `assets/` | `report.example.json` (mẫu report.json), `evaluator.md` |
-| `scripts/` | `pre.js` (gom số liệu + danh mục biểu đồ), `post.js` (thay token số, dựng `.html`, `.pdf`, `.pptx`) |
+| `scripts/` | `pre.js` (gom số liệu + danh mục biểu đồ), `post.js` (thay token số, chốt `report.resolved.json`; file `.pdf`/`.pptx` dựng khi người dùng bấm Xuất theo mẫu đã chọn) |
 
 ## Đầu vào (có trong prompt)
-- Hồ sơ công ty (đặc biệt "Điều nhà đầu tư quan tâm"), kết quả chặng 2–4, **bảng chỉ số M# đầy đủ**, **danh mục biểu đồ**, định dạng người dùng chọn (PDF / PowerPoint).
+- Hồ sơ công ty (đặc biệt "Điều nhà đầu tư quan tâm"), kết quả chặng 2–4, **bảng chỉ số M# đầy đủ**, **danh mục biểu đồ**, người dùng sẽ chọn mẫu và định dạng ở bước Xem trước & Xuất (bạn chỉ viết nội dung).
 
 ## Đầu ra bắt buộc
 1. `result.md` ngắn (≤ 250 từ): luận điểm chính và lưu ý.

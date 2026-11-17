@@ -42,6 +42,7 @@ const FS_ = require('./lib/fs-store.js');
 const FP = require('./lib/fs-parse.js');
 const FC = require('./lib/fs-calc.js');
 const DOC = require('./lib/doc-read.js');
+const FR = require('./lib/fs-report.js');
 let LISTEN_PORT = Number(PORT);   // cổng thật sự đang nghe (có thể khác PORT nếu cổng bận)
 
 const app = express();
@@ -371,7 +372,7 @@ function buildPrompt(run, stageIdx, preOut, feedback) {
   if (preOut) parts.push('# KẾT QUẢ SCRIPT TIỀN XỬ LÝ (scripts/pre.js — số liệu do CODE tính, trích mã M#, không tự tính lại)\n' + preOut);
   if (st.kind === 'report') {
     const opt = readJsonSafe(path.join(runDir(run.id), st.id, 'options.json')) || {};
-    parts.push('# ĐỐI TƯỢNG VÀ ĐỊNH DẠNG BÁO CÁO\nĐối tượng: **' + AUDIENCE_NAME[st.audience] + '**. Định dạng người dùng chọn: ' + ((opt.formats || ['pdf', 'pptx']).map((x) => x.toUpperCase()).join(' + ')) + ' (script tự dựng file từ report.json — bạn chỉ viết nội dung).');
+    parts.push('# ĐỐI TƯỢNG VÀ ĐỊNH DẠNG BÁO CÁO\nĐối tượng: **' + AUDIENCE_NAME[st.audience] + '**. Người dùng sẽ chọn MẪU (Navy & Mint / Noir & Orange / Sunshine Yellow) và định dạng PDF / PowerPoint ở bước Xem trước & Xuất — bạn chỉ viết nội dung, không nhắc tới màu hay bố cục.');
   }
   if (feedback) {
     const prev = rd(path.join(runDir(run.id), st.id, 'result.md'));
@@ -618,7 +619,7 @@ async function runReport(run, audience) {
   const idx = REPORT_IDX[audience];
   running.add(run.id); run.status = 'running'; run.waitFor = null; saveRun(run);
   const ok = await execStage(run, idx);
-  run.reports = run.reports || {}; run.reports[audience] = { ...(run.reports[audience] || {}), status: ok ? 'done' : 'error', endedAt: Date.now(), files: run.stages[idx].files || [] };
+  run.reports = run.reports || {}; run.reports[audience] = { ...(run.reports[audience] || {}), status: ok ? 'ready' : 'error', endedAt: Date.now(), files: run.stages[idx].files || [] };   // ready = nội dung đã chốt, chờ người dùng xem trước & xuất
   if (ok) logMemory(run, audience);
   run.status = reportsDone(run) ? 'done' : 'waiting'; run.waitFor = run.status === 'waiting' ? 'audience' : null;
   saveRun(run); running.delete(run.id);
@@ -666,17 +667,44 @@ app.post('/api/runs/:id/start', (req, res) => {
 app.post('/api/runs/:id/report', (req, res) => {
   const run = safeId(req.params.id) && loadRun(req.params.id); if (!run) return res.sendStatus(404);
   if (running.has(run.id)) return res.status(409).json({ error: 'Phiên này đang chạy — hãy đợi xong rồi chọn tiếp.' });
-  const { audience, formats, model } = req.body; const idx = REPORT_IDX[audience];
+  const { audience, formats, model, theme } = req.body; const idx = REPORT_IDX[audience]; const th = FR.themeOf(theme).id;
   if (!idx) return res.status(400).json({ error: 'audience phải là owner hoặc investor' });
   for (let k = 0; k <= FLOW_END; k++) if (!run.stages[k] || run.stages[k].status !== 'done') return res.status(400).json({ error: 'Cần hoàn thành 4 chặng đầu (Company, Balance Sheet, Cash Flow, P&L) trước khi tạo báo cáo.' });
   const fmts = [...new Set([].concat(formats || []).map(String))].filter((f) => ['pdf', 'pptx'].includes(f));
-  if (!fmts.length) return res.status(400).json({ error: 'Chọn ít nhất 1 định dạng: PDF hoặc PowerPoint.' });
+  if (!fmts.length) fmts.push('pdf', 'pptx');   // định dạng + mẫu chốt ở bước Xem trước & Xuất
   { const miss = missingSkills(idx, idx); if (miss.length) return res.status(400).json({ error: missingMsg(miss), code: 'skill_missing', missing: miss }); }
   run.stages[idx] = { id: STAGES[idx].id, name: STAGES[idx].name, status: 'pending', model: modelName(model || run.stages[idx].model) };
-  run.reports = run.reports || {}; run.reports[audience] = { status: 'running', formats: fmts, startedAt: Date.now() };
-  wr(path.join(runDir(run.id), STAGES[idx].id, 'options.json'), JSON.stringify({ audience, formats: fmts }));
+  run.reports = run.reports || {}; run.reports[audience] = { status: 'running', formats: fmts, theme: th, startedAt: Date.now() };
+  wr(path.join(runDir(run.id), STAGES[idx].id, 'options.json'), JSON.stringify({ audience, formats: fmts, theme: th }));
   saveRun(run); runReport(run, audience);
   res.json({ ok: true });
+});
+
+// ---------- Mẫu báo cáo (theo Image/report template/), xem trước 2–4 trang, xuất PDF / PowerPoint ----------
+app.get('/api/report-templates', (req, res) => res.json(FR.listThemes()));
+app.get('/api/report-templates/:id/image', (req, res) => { const f = FR.themeImage(req.params.id); if (!f) return res.sendStatus(404); res.sendFile(f); });
+const audOk = (a) => REPORT_IDX[a] != null;
+app.get('/api/runs/:id/report/:aud/preview', (req, res) => {
+  const run = safeId(req.params.id) && loadRun(req.params.id); if (!run || !audOk(req.params.aud)) return res.sendStatus(404);
+  try { res.type('html').send(FR.previewHtml(runDir(run.id), path.join(runDir(run.id), STAGES[REPORT_IDX[req.params.aud]].id), req.params.aud, String(req.query.theme || ''), req.query.pages)); }
+  catch (e) { res.status(400).type('text/plain').send(e.message); }
+});
+app.post('/api/runs/:id/report/:aud/export', async (req, res) => {
+  const run = safeId(req.params.id) && loadRun(req.params.id); const aud = req.params.aud; if (!run || !audOk(aud)) return res.sendStatus(404);
+  if (running.has(run.id)) return res.status(409).json({ error: 'Phiên này đang chạy — hãy đợi xong rồi xuất.' });
+  const idx = REPORT_IDX[aud]; const sd = path.join(runDir(run.id), STAGES[idx].id);
+  if (!run.stages[idx] || run.stages[idx].status !== 'done' || !fs.existsSync(path.join(sd, 'report.resolved.json'))) return res.status(400).json({ error: 'Báo cáo chưa được tạo — hãy tạo nội dung trước khi xuất.' });
+  const fmts = [...new Set([].concat(req.body.formats || []).map(String))].filter((f) => ['pdf', 'pptx'].includes(f)); if (!fmts.length) return res.status(400).json({ error: 'Chọn ít nhất 1 định dạng: PDF hoặc PowerPoint.' });
+  const th = FR.themeOf(req.body.theme).id;
+  running.add(run.id);
+  try {
+    const out = await FR.exportReport(runDir(run.id), sd, aud, th, fmts);
+    run.reports = run.reports || {}; run.reports[aud] = { ...(run.reports[aud] || {}), status: 'done', theme: th, formats: fmts, exportedAt: Date.now() };
+    run.stages[idx].files = listFiles(sd).map((f) => f.path).sort((a, b) => (a === 'result.md' ? -1 : b === 'result.md' ? 1 : a.localeCompare(b))).slice(0, 400);
+    run.reports[aud].files = run.stages[idx].files; saveRun(run);
+    res.json({ ok: true, theme: th, files: out.files, errors: out.errors });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+  finally { running.delete(run.id); }
 });
 app.post('/api/runs/:id/stages/:n/rerun', (req, res) => {
   const run = loadRun(req.params.id); const i = Number(req.params.n);
@@ -689,8 +717,8 @@ app.post('/api/runs/:id/stages/:n/rerun', (req, res) => {
     for (let k = 0; k <= FLOW_END; k++) if (run.stages[k].status !== 'done') return res.status(400).json({ error: 'Các chặng trước chưa hoàn thành' });
     { const miss = missingSkills(i, i); if (miss.length) return res.status(400).json({ error: missingMsg(miss), code: 'skill_missing', missing: miss }); }
     const fmts = prev.formats && prev.formats.length ? prev.formats : ['pdf', 'pptx'];
-    run.reports = run.reports || {}; run.reports[audience] = { status: 'running', formats: fmts, startedAt: Date.now() };
-    wr(path.join(runDir(run.id), STAGES[i].id, 'options.json'), JSON.stringify({ audience, formats: fmts }));
+    const th = FR.themeOf(prev.theme).id; run.reports = run.reports || {}; run.reports[audience] = { status: 'running', formats: fmts, theme: th, startedAt: Date.now() };
+    wr(path.join(runDir(run.id), STAGES[i].id, 'options.json'), JSON.stringify({ audience, formats: fmts, theme: th }));
     saveRun(run); runReport(run, audience); return res.json({ ok: true });
   }
   for (let k = 0; k < i; k++) if (run.stages[k].status !== 'done') return res.status(400).json({ error: 'Các chặng trước chưa hoàn thành' });

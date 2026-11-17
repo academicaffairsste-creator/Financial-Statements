@@ -61,7 +61,9 @@ Chi tiết ở [knowledge-base/rulesets/fs-formulas.md](knowledge-base/rulesets/
 
 - Chủ doanh nghiệp: tóm tắt điều hành (4–6 thẻ KPI), an toàn tài chính, dòng tiền, vốn lưu động, **hành động ưu tiên**.
 - Nhà đầu tư: sinh lời & DuPont, chất lượng lợi nhuận, cấu trúc vốn, **luận điểm + rủi ro**, định giá nếu có.
-- Biểu đồ theo **IBCS** (không trục Y, nhãn trực tiếp, gốc 0, ≤4 phân đoạn), màu theo `Image/color-1.jpg`. File: `Bao-cao-Chu-doanh-nghiep.(pdf|pptx|html)`, `Bao-cao-Nha-dau-tu.(pdf|pptx|html)` trong `output/<run-id>/05-…` và `06-…`.
+- **3 mẫu theo `Image/report template/`**: Navy & Mint (template 1), Noir & Orange (template 2), Sunshine Yellow (template 3) — màu lấy đúng từ template.
+- Sau khi tạo nội dung, màn hình **Review & export** cho phép chọn mẫu, xem trước **2–4 trang** (bìa, tóm tắt, mục đầu, hành động), chọn PDF / PowerPoint rồi bấm **Export**.
+- Biểu đồ theo **IBCS** (không trục Y, nhãn trực tiếp, gốc 0, ≤4 phân đoạn) tô theo màu của mẫu. File: `Bao-cao-Chu-doanh-nghiep.(pdf|pptx|html)`, `Bao-cao-Nha-dau-tu.(pdf|pptx|html)` trong `output/<run-id>/05-…` và `06-…`.
 
 ## Cấu trúc thư mục
 

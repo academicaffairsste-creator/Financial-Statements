@@ -97,7 +97,7 @@ test('Script pre/post của chặng Balance Sheet: in số liệu có mã M#, th
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('Script chặng báo cáo: dựng HTML + PowerPoint từ report.json, số lấy từ code', { skip: skipNoSample }, () => {
+test('Chặng báo cáo: post chốt nội dung (số lấy từ code); xuất theo MẪU đã chọn, xem trước 2–4 trang', { skip: skipNoSample }, async () => {
   const dir = makeRunDir(), sd = path.join(dir, '05-owner-report'); fs.mkdirSync(sd, { recursive: true });
   const pre = runScript('05-owner-report', 'pre', dir, sd); assert.strictEqual(pre.status, 0, pre.stderr); assert.match(pre.stdout, /Danh mục biểu đồ/);
   const m = JSON.parse(fs.readFileSync(path.join(sd, 'metrics.json'), 'utf8')); const cd = (id) => m.ratios.find((r) => r.id === id).code;
@@ -105,8 +105,15 @@ test('Script chặng báo cáo: dựng HTML + PowerPoint từ report.json, số 
   fs.writeFileSync(path.join(sd, 'report.json'), JSON.stringify({ audience: 'owner', title: 'T', headline: `ROE {${cd('roe')}}`, kpis: [{ code: cd('roe') }, { code: cd('current_ratio') }], sections: [{ title: 'S1', message: `ROE {${cd('roe')}}`, chart: 'rev_ni', bullets: ['x'] }, { title: 'S2', message: 'm', chart: 'nope', bullets: [] }], risks: [{ text: 'r', level: 'high', codes: [cd('roe')] }], actions: [{ text: 'a', why: 'w', priority: '1' }], assumptions: ['g'] }));
   fs.writeFileSync(path.join(sd, 'result.md'), '# ok');
   const post = runScript('05-owner-report', 'post', dir, sd); assert.strictEqual(post.status, 0, post.stderr + post.stdout);
+  assert.ok(fs.existsSync(path.join(sd, 'report.resolved.json'))); assert.ok(!fs.existsSync(path.join(sd, 'Bao-cao-Chu-doanh-nghiep.pptx')), 'post chỉ chốt nội dung — file xuất chỉ dựng khi người dùng bấm Xuất');
+  const FR = require('../lib/fs-report.js');
+  assert.deepStrictEqual(FR.listThemes().map((t) => t.id), ['navy', 'noir', 'sun']);
+  const pv = (t, n) => FR.previewHtml(dir, sd, 'owner', t, n);
+  assert.strictEqual((pv('navy', 2).match(/<section class="page/g) || []).length, 2); assert.strictEqual((pv('navy', 4).match(/<section class="page/g) || []).length, 4);
+  assert.match(pv('noir', 3), /class="t-noir pv"/); assert.match(pv('sun', 3), /--cv:#FFE600/); assert.match(pv('navy', 3), /--ac:#3DD68C/); assert.match(pv('noir', 3), /--ac:#E8742A/);
+  const ex = await FR.exportReport(dir, sd, 'owner', 'noir', ['pptx']); assert.deepStrictEqual(ex.errors, []); assert.strictEqual(ex.theme, 'noir');
   assert.ok(fs.existsSync(path.join(sd, 'Bao-cao-Chu-doanh-nghiep.pptx'))); assert.ok(!fs.existsSync(path.join(sd, 'Bao-cao-Chu-doanh-nghiep.pdf')), 'chỉ chọn pptx thì không dựng pdf');
-  const html = fs.readFileSync(path.join(sd, 'Bao-cao-Chu-doanh-nghiep.html'), 'utf8'); assert.match(html, /<svg/); assert.doesNotMatch(html, /\{M\d+/);
+  const html = fs.readFileSync(path.join(sd, 'Bao-cao-Chu-doanh-nghiep.html'), 'utf8'); assert.match(html, /<svg/); assert.match(html, /t-noir/); assert.doesNotMatch(html, /\{M\d+/);
   const r = JSON.parse(fs.readFileSync(path.join(sd, 'report-build.json'), 'utf8')); assert.deepStrictEqual(r.missingCharts, ['nope']);
   fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -121,7 +128,7 @@ test('Mỗi SKILL có đủ cấu trúc bắt buộc và evaluator.md với AC h
   for (const s of ids) {
     const d = path.join(ROOT, 'skills', s);
     for (const f of ['SKILL.md', 'references', 'assets', 'scripts']) assert.ok(fs.existsSync(path.join(d, f)), `${s}: thiếu ${f}`);
-    assert.match(fs.readFileSync(path.join(d, 'SKILL.md'), 'utf8'), /^---\nname: .+\ntitle: .+\ndescription: .+/m, s + ': frontmatter');
+    assert.match(fs.readFileSync(path.join(d, 'SKILL.md'), 'utf8'), /^---\r?\nname: .+\r?\ntitle: .+\r?\ndescription: .+/m, s + ': frontmatter');
     const ac = EV.loadAC(path.join(ROOT, 'skills'), s);
     assert.ok(ac.length >= 5, s + ': AC=' + ac.length); assert.ok(ac.filter((c) => c.critical).length >= 3, s + ': thiếu AC critical'); assert.strictEqual(new Set(ac.map((c) => c.id)).size, ac.length);
   }
@@ -158,12 +165,15 @@ test('Tích hợp (MOCK): tải 3 file → chọn bảng → sửa → chạy 4 
     await post(`/api/runs/${runId}/start`, { company: { name: 'Công ty Test' }, gate: { enabled: false } });
     let r; for (let i = 0; i < 80; i++) { r = await j('/api/runs/' + runId); if (r.status !== 'running' && r.status !== 'draft') break; await sleep(400); }
     assert.strictEqual(r.status, 'waiting'); assert.strictEqual(r.waitFor, 'audience'); assert.deepStrictEqual(r.stages.map((s) => s.status), ['done', 'done', 'done', 'done', 'pending', 'pending']);
-    await assert.rejects(post(`/api/runs/${runId}/report`, { audience: 'owner', formats: [] }), /định dạng/);
     for (const [aud, idx, last] of [['owner', 4, false], ['investor', 5, true]]) {
-      await post(`/api/runs/${runId}/report`, { audience: aud, formats: ['pdf', 'pptx'] });
+      await post(`/api/runs/${runId}/report`, { audience: aud });
       for (let i = 0; i < 80; i++) { r = await j('/api/runs/' + runId); if (r.status !== 'running') break; await sleep(500); }
       assert.strictEqual(r.stages[idx].status, 'done', r.stages[idx].error); assert.strictEqual(r.status, last ? 'done' : 'waiting');
-      assert.ok(r.stages[idx].files.some((f) => /\.pptx$/.test(f)));
+      assert.strictEqual(r.reports[aud].status, 'ready'); assert.strictEqual(r.reports[aud].theme, 'navy');
+      const pvw = await fetch(`${B}/api/runs/${runId}/report/${aud}/preview?theme=sun&pages=3`); assert.strictEqual(pvw.status, 200); assert.match(await pvw.text(), /t-sun/);
+      assert.strictEqual((await fetch(`${B}/api/report-templates/noir/image`)).status, 200);
+      const exp = await post(`/api/runs/${runId}/report/${aud}/export`, { theme: 'sun', formats: ['pptx'] }); assert.ok(exp.files.some((f) => /\.pptx$/.test(f)));
+      r = await j('/api/runs/' + runId); assert.strictEqual(r.reports[aud].status, 'done'); assert.strictEqual(r.reports[aud].theme, 'sun'); assert.ok(r.stages[idx].files.some((f) => /\.pptx$/.test(f)));
     }
   } finally { srv.kill(); await sleep(1000); if (runId) { try { fs.rmSync(path.join(ROOT, 'output', runId), { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } catch {} } }
 });

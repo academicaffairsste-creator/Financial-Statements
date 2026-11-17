@@ -149,6 +149,7 @@ function stageCard(r, s, i) {
     ${s.error ? `<div class="err-box">${esc(s.error)}</div>` : ''}
     ${s.evaluation && s.status !== 'running' ? evalBox(r, s) : ''}
     ${s.status === 'done' ? `${(s.scripts || []).length ? `<div class="meta" style="margin:0 0 8px">${s.scripts.map((x) => `<span class="pill ${x.code === 0 ? 'ok' : 'err'}">scripts/${esc(x.name)} ${x.code === 0 ? '✓' : '✗'}</span>`).join(' ')}</div>` : ''}${fileChips(r, s, open)}
+      ${/report/.test(s.id) && window.openReviewModal ? `<button class="btn acc sm" data-review="${s.id}" style="margin:8px 8px 0 0">Review &amp; export</button>` : ''}
       <div class="md" data-view="${s.id}" ${open ? '' : 'hidden'}></div>
       <button class="btn ghost sm" data-toggle="${s.id}" style="margin-top:8px">${open ? 'Thu gọn' : 'Xem kết quả'}</button>` : ''}
   </div>`;
@@ -163,6 +164,7 @@ function bindRun(r) {
   view.querySelectorAll('[data-view]').forEach((b) => { if (!b.hidden) load(b.dataset.view, 'result.md'); });
   view.querySelectorAll('[data-file]').forEach((a) => (a.onclick = (e) => { e.preventDefault(); openState[r.id + a.dataset.sid] = true; load(a.dataset.sid, a.dataset.file); }));
   view.querySelectorAll('[data-toggle]').forEach((b) => (b.onclick = () => { const sid = b.dataset.toggle; const box = $(`[data-view="${sid}"]`, view); const show = box.hidden; openState[r.id + sid] = show; box.hidden = !show; b.textContent = show ? 'Thu gọn' : 'Xem kết quả'; if (show) load(sid, 'result.md'); }));
+  view.querySelectorAll('[data-review]').forEach((b) => (b.onclick = () => openReviewModal(r, b.dataset.review.includes('owner') ? 'owner' : 'investor', { refresh: () => vRun(r.id) })));
   view.querySelectorAll('[data-rerun]').forEach((b) => (b.onclick = async () => {
     const i = +b.dataset.rerun; const model = $(`select[data-model="${i}"]`, view).value;
     const later = Math.max(0, 3 - i);

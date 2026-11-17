@@ -43,27 +43,70 @@ function openAudienceModal(r, opt = {}) {
   closeModal();
   const reps = r.reports || {}; const doneA = (a) => r.stages[AUD_INFO[a].idx] && r.stages[AUD_INFO[a].idx].status === 'done';
   let sel = opt.pick || (doneA('owner') && !doneA('investor') ? 'investor' : 'owner');
-  const fm = { pdf: true, pptx: true };
-  const bg = document.createElement('div'); bg.className = 'modal-bg';
+    const bg = document.createElement('div'); bg.className = 'modal-bg';
   const left = ['owner', 'investor'].filter((a) => !doneA(a));
   const title = left.length === 2 ? 'Who is the report for?' : left.length === 1 ? `Create the ${AUD_INFO[left[0]].name} report next?` : 'Regenerate a report';
   const sub = left.length === 2 ? 'Balance Sheet, Cash Flow and P&L are analysed. Pick the audience and format — you can create the other report afterwards.' : left.length === 1 ? 'The first report is ready. You can create the other one from the same analysis.' : 'Both reports exist. Pick one to regenerate.';
   const body = () => `<p class="sub" style="margin:0 0 12px">${sub}</p><div class="aud-grid">${['owner', 'investor'].map((a) => `<button type="button" class="aud ${sel === a ? 'on' : ''} ${doneA(a) ? 'done' : ''}" data-a="${a}"><b>${AUD_INFO[a].name}</b><span>${AUD_INFO[a].desc}</span><div class="st">${doneA(a) ? '<span class="pill ok">✓ Created</span>' : (reps[a] && reps[a].status === 'error') ? '<span class="pill err">Last attempt failed</span>' : '<span class="pill mut">Not created</span>'}</div></button>`).join('')}</div>
-    <div class="fmt-row"><b style="align-self:center">Format:</b><label><input type="checkbox" data-f="pdf" ${fm.pdf ? 'checked' : ''}> PDF</label><label><input type="checkbox" data-f="pptx" ${fm.pptx ? 'checked' : ''}> PowerPoint (.pptx)</label></div>`;
+    <p class="sub" style="margin:12px 0 0">Next, you will choose a <b>template</b> and <b>PDF / PowerPoint</b> in the preview screen before exporting.</p>`;
   bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true" style="max-width:680px"><div class="modal-h"><div><span class="pill warn">Choose audience</span><h3>${title}</h3></div><button class="icon-btn" data-x aria-label="Đóng">✕</button></div><div class="modal-b" id="ab">${body()}</div><div class="modal-f"><select data-model style="width:auto">${modelOptions((r.stages[4] || {}).model || 'sonnet')}</select><button class="btn ghost sm" data-x>Later</button><button class="btn acc sm" data-ok>Create report</button></div></div>`;
   document.body.appendChild(bg);
-  const bind = () => { bg.querySelectorAll('.aud').forEach((b) => (b.onclick = () => { sel = b.dataset.a; $('#ab', bg).innerHTML = body(); bind(); })); bg.querySelectorAll('[data-f]').forEach((c) => (c.onchange = () => (fm[c.dataset.f] = c.checked))); };
+  const bind = () => { bg.querySelectorAll('.aud').forEach((b) => (b.onclick = () => { sel = b.dataset.a; $('#ab', bg).innerHTML = body(); bind(); }));  };
   bind();
   const close = () => closeModal(); bg.onclick = (e) => { if (e.target === bg) close(); }; bg.querySelectorAll('[data-x]').forEach((b) => (b.onclick = close));
   document.onkeydown = (e) => { if (e.key === 'Escape') close(); };
   bg.querySelector('[data-ok]').onclick = async () => {
-    const formats = Object.keys(fm).filter((k) => fm[k]); if (!formats.length) return toast('Choose at least one format');
-    const btn = bg.querySelector('[data-ok]'); btn.disabled = true; btn.textContent = 'Starting…';
-    try { await jsend(`/api/runs/${r.id}/report`, 'POST', { audience: sel, formats, model: bg.querySelector('[data-model]').value }); close(); window.refreshActivity && window.refreshActivity(); opt.refresh && opt.refresh(); }
+        const btn = bg.querySelector('[data-ok]'); btn.disabled = true; btn.textContent = 'Starting…';
+    try { await jsend(`/api/runs/${r.id}/report`, 'POST', { audience: sel, model: bg.querySelector('[data-model]').value }); close(); window.refreshActivity && window.refreshActivity(); opt.refresh && opt.refresh(); }
     catch (e) { btn.disabled = false; btn.textContent = 'Create report'; toast(e.message); }
   };
 }
 window.openAudienceModal = openAudienceModal;
+
+// ---------- Xem trước 2–4 trang, chọn mẫu, xuất PDF / PowerPoint ----------
+let RTPL = null;
+async function openReviewModal(r, aud, opt = {}) {
+  closeModal(); if (!RTPL) { try { RTPL = await jget('/api/report-templates'); } catch { RTPL = []; } }
+  const idx = AUD_INFO[aud].idx, st = r.stages[idx], rp = (r.reports || {})[aud] || {};
+  let theme = rp.theme || (RTPL[0] && RTPL[0].id) || 'navy', pages = 4; const fm = { pdf: (rp.formats || ['pdf', 'pptx']).includes('pdf'), pptx: (rp.formats || ['pdf', 'pptx']).includes('pptx') };
+  const sid = st.id; const dl = (f) => `/api/runs/${r.id}/stages/${sid}/${encodeURIComponent(f)}`;
+  const bg = document.createElement('div'); bg.className = 'modal-bg';
+  bg.innerHTML = `<div class="modal rvw" role="dialog" aria-modal="true"><div class="modal-h"><div><span class="pill warn">Review &amp; export</span><h3>${esc(AUD_INFO[aud].name)} report</h3></div><button class="icon-btn" data-x aria-label="Close">✕</button></div>
+    <div class="rvw-b"><aside class="rvw-side"><b class="rvw-t">1 · Template</b><div id="rv-tpl"></div><b class="rvw-t">2 · Preview pages</b><div class="rvw-pg" id="rv-pg"></div><b class="rvw-t">3 · Format</b>
+      <div class="fmt-row" style="margin:6px 0 0"><label><input type="checkbox" data-f="pdf"> PDF</label><label><input type="checkbox" data-f="pptx"> PowerPoint</label></div><div id="rv-out" class="rvw-out"></div></aside>
+      <section class="rvw-main"><div class="rvw-bar"><span id="rv-cap"></span><a class="btn ghost sm" id="rv-newtab" target="_blank" style="text-decoration:none">Open full preview ↗</a></div><iframe id="rv-frame" title="Report preview"></iframe></section></div>
+    <div class="modal-f"><button class="btn ghost sm" data-x>Close</button><button class="btn acc" id="rv-export">⬇ Export report</button></div></div>`;
+  document.body.appendChild(bg);
+  const frame = $('#rv-frame', bg), out = $('#rv-out', bg);
+  const url = () => `/api/runs/${r.id}/report/${aud}/preview?theme=${theme}&pages=${pages}&t=${Date.now()}`;
+  const drawTpl = () => {
+    $('#rv-tpl', bg).innerHTML = RTPL.map((t) => `<button type="button" class="tpl ${t.id === theme ? 'on' : ''}" data-id="${t.id}" role="radio" aria-checked="${t.id === theme}">
+      <span class="tpl-img">${t.hasImage ? `<img src="/api/report-templates/${t.id}/image" alt="" loading="lazy">` : ''}<i class="tpl-sw">${t.colors.map((c) => `<s style="background:${c}"></s>`).join('')}</i></span>
+      <span class="tpl-tx"><b>${esc(t.name)}</b><small>${esc(t.desc)}</small></span></button>`).join('');
+    $('#rv-tpl', bg).querySelectorAll('.tpl').forEach((b) => (b.onclick = () => { theme = b.dataset.id; drawTpl(); load(); }));
+    $('#rv-pg', bg).innerHTML = [2, 3, 4].map((n) => `<button type="button" class="${n === pages ? 'on' : ''}" data-n="${n}">${n} pages</button>`).join('');
+    $('#rv-pg', bg).querySelectorAll('button').forEach((b) => (b.onclick = () => { pages = +b.dataset.n; drawTpl(); load(); }));
+  };
+  const load = () => { frame.classList.add('loading'); frame.src = url(); $('#rv-newtab', bg).href = `/api/runs/${r.id}/report/${aud}/preview?theme=${theme}&pages=4`; const t = RTPL.find((x) => x.id === theme); $('#rv-cap', bg).textContent = `${t ? t.name : theme} · first ${pages} pages`; };
+  frame.onload = () => frame.classList.remove('loading');
+  bg.querySelectorAll('[data-f]').forEach((c) => { c.checked = fm[c.dataset.f]; c.onchange = () => (fm[c.dataset.f] = c.checked); });
+  const files = () => (rp.exported || (r.reports || {})[aud]?.status === 'done') ? ((r.reports || {})[aud].files || []).filter((f) => /\.(pdf|pptx|html)$/i.test(f) && !f.includes('/')) : [];
+  const showFiles = (list) => { out.innerHTML = list.length ? `<b class="rvw-t">Exported files</b>` + list.map((f) => `<a class="zip" href="${dl(f)}?download=1">⬇ ${esc(f)}</a>` + (/\.pdf$/i.test(f) ? ` <a class="zip" href="${dl(f)}?inline=1" target="_blank">👁</a>` : '')).join('') : ''; };
+  showFiles(files());
+  const close = () => closeModal(); bg.onclick = (e) => { if (e.target === bg) close(); }; bg.querySelectorAll('[data-x]').forEach((b) => (b.onclick = close)); document.onkeydown = (e) => { if (e.key === 'Escape') close(); };
+  $('#rv-export', bg).onclick = async () => {
+    const formats = Object.keys(fm).filter((k) => fm[k]); if (!formats.length) return toast('Choose at least one format');
+    const btn = $('#rv-export', bg); btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Exporting…';
+    try {
+      const j = await jsend(`/api/runs/${r.id}/report/${aud}/export`, 'POST', { theme, formats });
+      showFiles(j.files.filter((f) => /\.(pdf|pptx|html)$/i.test(f))); if (j.errors && j.errors.length) toast(j.errors.join(' · ')); else toast('✓ Exported');
+      window.refreshActivity && window.refreshActivity(); opt.refresh && opt.refresh();
+    } catch (e) { toast(e.message); }
+    btn.disabled = false; btn.textContent = '⬇ Export report';
+  };
+  drawTpl(); load();
+}
+window.openReviewModal = openReviewModal;
 
 const HICO = {
   tok: '<svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16M8 15l3-4 3 3 5-7"/></svg>',
@@ -169,20 +212,29 @@ async function vHome(id) {
         if (!r || i === 0) return;
         if (s === 'error') showError(r, i - 1);
         else if (nodes[i].branch && s !== 'running' && s !== 'done' && r.stages.slice(0, 4).every((q) => q.status === 'done')) openAudienceModal(r, { pick: i === 5 ? 'owner' : 'investor', refresh: () => window.__homeRefresh && window.__homeRefresh() });
+        else if (s === 'done' && nodes[i].branch) openReviewModal(r, i === 5 ? 'owner' : 'investor', { refresh: () => window.__homeRefresh && window.__homeRefresh() });
         else if (s === 'done') location.hash = '#run/' + r.id;
       };
       if (el.className.includes(' pop') || el.className.includes(' shake')) setTimeout(() => el.classList.remove('pop', 'shake'), 1400);
       prev[i] = s;
     });
     { const sig = nodeEls.map((e) => e.offsetHeight + ':' + e.offsetWidth).join(','); if (sig !== lastSig) { lastSig = sig; scheduleEdges(); } else applyEdges(); }
-    // thanh chọn đối tượng báo cáo
-    const bar = $('#repbar'); const both = !!r && ['owner', 'investor'].every((a) => r.reports?.[a]?.status === 'done');
-    if (waiting && !both) {
-      const done = ['owner', 'investor'].filter((a) => r.reports?.[a]?.status === 'done'), other = done.length ? (done[0] === 'owner' ? 'investor' : 'owner') : null;
-      bar.innerHTML = `<div class="rep-banner ${bar.firstChild ? '' : 'rv'}"><div><b>${done.length ? `✓ ${AUD_INFO[done[0]].name} report is ready. Create the ${AUD_INFO[other].name} report next?` : 'All three statements are analysed — who is the report for?'}</b><div class="sub" style="margin:2px 0 0">Choose Business Owner or Investor, and a PDF / PowerPoint format.</div></div><button class="btn acc" id="pickaud">${done.length ? 'Create next report' : 'Choose report audience'}</button></div>`;
-      $('#pickaud').onclick = () => openAudienceModal(r, { refresh: () => window.__homeRefresh && window.__homeRefresh() });
+    // thanh báo cáo: (1) báo cáo vừa tạo xong → xem trước & xuất  (2) chưa tạo đủ → chọn đối tượng
+    const bar = $('#repbar'); const genA = (a) => !!r && r.stages?.[AUD_INFO[a].idx]?.status === 'done';
+    const ready = ['owner', 'investor'].filter((a) => genA(a) && r.reports?.[a]?.status === 'ready'), both = genA('owner') && genA('investor');
+    const refresh = () => window.__homeRefresh && window.__homeRefresh();
+    if (r && !r.running && ready.length) {
+      const a = ready[0];
+      bar.innerHTML = `<div class="rep-banner ${bar.firstChild ? '' : 'rv'}"><div><b>✓ ${AUD_INFO[a].name} report is ready — review it and choose a template</b><div class="sub" style="margin:2px 0 0">Preview 2–4 pages, pick a template (Navy &amp; Mint · Noir &amp; Orange · Sunshine Yellow) and export PDF / PowerPoint.</div></div><button class="btn acc" id="pickaud">Review &amp; export</button></div>`;
+      $('#pickaud').onclick = () => openReviewModal(r, a, { refresh });
+      const k = 'fsa-rv-' + r.id + a + (r.reports[a].endedAt || ''); let asked = false; try { asked = sessionStorage.getItem(k) === '1'; } catch {}
+      if (!asked) { try { sessionStorage.setItem(k, '1'); } catch {} if (!document.querySelector('.modal-bg')) openReviewModal(r, a, { refresh }); }
+    } else if (waiting && !both) {
+      const done = ['owner', 'investor'].filter(genA), other = done.length ? (done[0] === 'owner' ? 'investor' : 'owner') : null;
+      bar.innerHTML = `<div class="rep-banner ${bar.firstChild ? '' : 'rv'}"><div><b>${done.length ? `✓ ${AUD_INFO[done[0]].name} report is ready. Create the ${AUD_INFO[other].name} report next?` : 'All three statements are analysed — who is the report for?'}</b><div class="sub" style="margin:2px 0 0">Choose Business Owner or Investor — then pick a template and format in the preview.</div></div><button class="btn acc" id="pickaud">${done.length ? 'Create next report' : 'Choose report audience'}</button></div>`;
+      $('#pickaud').onclick = () => openAudienceModal(r, { refresh });
       let asked = false; const k = askedKey(r) + ':' + done.length; try { asked = sessionStorage.getItem(k) === '1'; } catch {}
-      if (!asked) { try { sessionStorage.setItem(k, '1'); } catch {} if (!document.querySelector('.modal-bg')) openAudienceModal(r, { refresh: () => window.__homeRefresh && window.__homeRefresh() }); }
+      if (!asked) { try { sessionStorage.setItem(k, '1'); } catch {} if (!document.querySelector('.modal-bg')) openAudienceModal(r, { refresh }); }
     } else bar.innerHTML = '';
     const t = r?.totals; setMeter(t);
     $('#hb-title').textContent = r ? (r.file || 'Unnamed run') : 'No runs yet';
