@@ -288,7 +288,8 @@ async function refreshSkills() { try { window.SK = await jget('/api/skills/statu
 // ---- Router ----
 async function route() {
   stopPoll(); window.onresize = null; window.ondragover = null; window.ondrop = null; closeModal();
-  const [v, arg] = (location.hash.slice(1) || 'home').split('/'); { const p = document.querySelector('.lp-nav .nav-pill'); window.__navPrev = p ? p.getBoundingClientRect() : null; } document.documentElement.classList.toggle('is-home', v === 'home'); renderSide(v === 'new' ? 'analysis' : v);
+  const prevV = window.__curV; const _lg = document.querySelector('.lp-logo'); const logoRect = _lg ? _lg.getBoundingClientRect() : null;
+  const [v, arg] = (location.hash.slice(1) || 'home').split('/'); window.__curV = v; { const p = document.querySelector('.lp-nav .nav-pill'); window.__navPrev = p ? p.getBoundingClientRect() : null; } document.documentElement.classList.toggle('is-home', v === 'home'); renderSide(v === 'new' ? 'analysis' : v);
   await refreshSkills();
   try {
     if (v === 'home') await vHome(arg);
@@ -299,7 +300,9 @@ async function route() {
     else if (v === 'history') await vHistory();
     else location.hash = '#new';
   } catch (e) { view.innerHTML = `<div class="card"><div class="err-box">${esc(e.message)}</div></div>`; }
-  try { initNavs(); view.classList.remove('vin'); void view.offsetWidth; view.classList.add('vin'); } catch {}
+  const sw = prevV === 'home' && v !== 'home' && !!window.swarmIn;
+  try { initNavs(); if (!sw) { view.classList.remove('vin'); void view.offsetWidth; view.classList.add('vin'); } } catch {}
+  if (sw) window.swarmIn(logoRect); else if (window.swarmAbort) window.swarmAbort();
 }
 window.addEventListener('hashchange', route);
 (async () => { META = await jget('/api/meta'); if (META.mock) document.title += ' (MOCK)'; route(); })();

@@ -37,7 +37,7 @@ function vAnalysis() {
 }
 function drawSteps() {
   const host = document.getElementById('side-steps'); if (!host) return;
-  host.innerHTML = WSTEPS.map((s, i) => `<button type="button" class="sp-step ${i === A.step ? 'on' : ''} ${stepState(i)}" data-i="${i}"><span class="n">${stepState(i) === 'ok' ? '✓' : stepState(i) === 'bad' ? '!' : i + 1}</span><span><b>${esc(s.name)}</b><small>${esc(s.sub)}</small></span></button>`).join('');
+  host.innerHTML = WSTEPS.map((s, i) => `<button type="button" class="sp-step ${i === A.step ? 'on' : ''} ${stepState(i)}" data-i="${i}"><span class="n">${stepState(i) === 'ok' ? '✓' : stepState(i) === 'bad' ? '!' : i + 1}</span><span class="lbl"><b>${esc(s.name)}</b><small>${esc(s.sub)}</small></span></button>`).join('');
   host.querySelectorAll('.sp-step').forEach((b) => (b.onclick = () => { A.step = +b.dataset.i; drawSteps(); drawPanel(); window.scrollTo({ top: 0, behavior: 'smooth' }); }));
 }
 function nav(next) { return `<div class="fs-tools" style="justify-content:space-between;margin-top:16px"><button class="btn ghost" data-go="${A.step - 1}" ${A.step === 0 ? 'disabled' : ''}>← Quay lại</button>${next || ''}</div>`; }
@@ -54,7 +54,7 @@ function drawCompany(host) {
   const sec = (ico, title, sub, body) => `<section class="fsec"><div class="fsec-h"><span class="fsec-i">${sico(ico, 18)}</span><div><b>${title}</b><small>${sub}</small></div></div><div class="fs-form">${body}</div></section>`;
   host.innerHTML = `<div class="pg-head"><span class="pg-step">Bước 1/5</span><h2>Thông tin công ty</h2><p>Chỉ cần cho biết ngành nghề của công ty. Mục nào để trống, báo cáo sẽ ghi rõ <b>[Thiếu thông tin]</b> chứ không tự bịa.</p></div>
     ${sec('home', 'Ngành nghề', 'Công ty hoạt động trong lĩnh vực nào', f('industry', 'Ngành nghề / lĩnh vực', { req: 1, full: 1, ph: 'VD: Năng lượng, bán lẻ, bất động sản, sản xuất…' }) + f('activity', 'Mô tả hoạt động kinh doanh', { area: 1, full: 1, ph: 'Công ty làm gì, bán cho ai, kiếm tiền bằng cách nào…' }) + f('listed', 'Tình trạng niêm yết', { sel: [['listed', 'Đã niêm yết'], ['unlisted', 'Chưa niêm yết']] }) + f('employees', 'Số nhân sự (không bắt buộc)'))}
-    ${sec('history', 'Cách lập báo cáo', 'Không bắt buộc', f('basis', 'Loại báo cáo', { sel: BASIS.map((b) => [b, b || '— chưa rõ —']) }) + f('fyEnd', 'Kết thúc năm tài chính', { ph: 'VD: 31/12' }) + f('auditor', 'Đơn vị kiểm toán') + f('founded', 'Năm thành lập'))}
+    ${sec('history', 'Cách lập báo cáo', 'Không bắt buộc', f('basis', 'Loại báo cáo', { sel: BASIS.map((b) => [b, b || '— chưa rõ —']) }) + f('fyEnd', 'Kết thúc năm tài chính', { ph: 'VD: 31/12' }) + f('founded', 'Năm thành lập'))}
     ${sec('run', 'Dữ liệu thị trường', 'Không bắt buộc — để tính P/E và P/B', f('shares', 'Số cổ phiếu lưu hành', { ph: 'Số cổ phiếu', type: 'text' }) + f('sharePrice', 'Giá cổ phiếu hiện tại', { ph: 'Để trống nếu bỏ qua phần định giá', type: 'text' }))}
     ${sec('analysis', 'Mỗi người đọc muốn biết điều gì', 'Quyết định nội dung của 2 báo cáo cuối', f('ownerGoals', 'Chủ doanh nghiệp', { area: 1, full: 1, ph: 'VD: Năm sau có đủ tiền trả nợ không? Chi phí nào đang ăn lợi nhuận?' }) + f('investorGoals', 'Nhà đầu tư', { area: 1, full: 1, ph: 'VD: ROE có bền vững không? Lợi nhuận có thành tiền không?' }) + f('notes', 'Ghi chú thêm', { area: 1, full: 1 }))}
     <section class="fsec"><div class="fsec-h"><span class="fsec-i">${sico('run', 18)}</span><div><b>File mô tả công ty</b><small>Không bắt buộc · .docx .pdf .md .txt</small></div></div><div id="ctxdz"></div></section>

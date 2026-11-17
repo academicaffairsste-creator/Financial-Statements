@@ -41,7 +41,7 @@
   window.__startGlobe = function (canvas) {
     if (!canvas || canvas.__g) return; canvas.__g = 1;
     const ctx = canvas.getContext('2d'); let W = 0, H = 0, dpr = 1, raf = 0, t0 = performance.now(), visible = true;
-    const size = () => { const b = canvas.getBoundingClientRect(); dpr = Math.min(2, window.devicePixelRatio || 1); W = b.width; H = b.height; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
+    const size = () => { dpr = Math.min(2, window.devicePixelRatio || 1); W = canvas.clientWidth; H = canvas.clientHeight; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
     size(); const ro = window.ResizeObserver ? new ResizeObserver(size) : null; ro && ro.observe(canvas);
     const io = window.IntersectionObserver ? new IntersectionObserver((e) => { visible = e[0].isIntersecting; }) : null; io && io.observe(canvas);
     const tilt = .36, ct = Math.cos(tilt), st = Math.sin(tilt);
@@ -51,14 +51,14 @@
       const lite = document.documentElement.classList.contains('lite');
       const dark = document.documentElement.dataset.theme === 'dark';
       const t = now - t0, rot = t * .00009 - 1.2; const cr = Math.cos(rot), sr = Math.sin(rot);
-      const C = dark ? { land: '255,92,112', landD: '150,28,48', ocean: '120,24,40', glow: '224,36,66', sig: '255,90,110', sigH: '255,230,235', grat: '255,120,140', body0: 'rgba(120,14,38,.7)', body1: 'rgba(10,2,5,.96)', rim: '255,70,100', star: '255,200,210' }
+      const C = dark ? { land: '212,96,114', landD: '118,44,56', ocean: '108,44,54', glow: '190,64,86', sig: '222,92,112', sigH: '255,228,232', grat: '212,116,132', body0: 'rgba(92,24,40,.6)', body1: 'rgba(12,6,8,.96)', rim: '212,92,112', star: '240,200,206' }
         : { land: '168,112,18', landD: '214,180,110', ocean: '230,200,130', glow: '240,196,84', sig: '222,156,24', sigH: '255,240,190', grat: '180,130,40', body0: 'rgba(255,240,190,.97)', body1: 'rgba(236,206,142,.6)', rim: '214,160,40', star: '200,150,50' };
       ctx.clearRect(0, 0, W, H);
       for (const s of stars) { ctx.fillStyle = `rgba(${C.star},${.12 + .18 * Math.sin(t * .0012 + s.ph)})`; ctx.fillRect(s.x * W, s.y * H, s.s, s.s); }
       const R0 = Math.min(W * .3, H * .5), cx = W / 2, cy = H * .5;
       const proj = (p, k = 1) => { const x1 = p.x * cr + p.z * sr, z1 = -p.x * sr + p.z * cr, y1 = p.y; const y2 = y1 * ct - z1 * st, z2 = y1 * st + z1 * ct; return { x: cx + x1 * R0 * k, y: cy - y2 * R0 * k, z: z2, in: x1 * x1 + y2 * y2 }; };
       // khí quyển
-      const g = ctx.createRadialGradient(cx, cy, R0 * .9, cx, cy, R0 * 1.32); g.addColorStop(0, `rgba(${C.glow},${dark ? .42 : .55})`); g.addColorStop(.35, `rgba(${C.glow},${dark ? .16 : .22})`); g.addColorStop(1, `rgba(${C.glow},0)`);
+      const g = ctx.createRadialGradient(cx, cy, R0 * .9, cx, cy, R0 * 1.32); g.addColorStop(0, `rgba(${C.glow},${dark ? .26 : .55})`); g.addColorStop(.35, `rgba(${C.glow},${dark ? .09 : .22})`); g.addColorStop(1, `rgba(${C.glow},0)`);
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
       // thân cầu + bóng tối phía cạnh
       const b = ctx.createRadialGradient(cx - R0 * .32, cy - R0 * .38, R0 * .08, cx, cy, R0); b.addColorStop(0, C.body0); b.addColorStop(1, C.body1);

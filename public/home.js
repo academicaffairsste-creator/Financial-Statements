@@ -65,6 +65,11 @@ function openAudienceModal(r, opt = {}) {
 }
 window.openAudienceModal = openAudienceModal;
 
+const NICO = {
+  in: '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>', company: '<path d="M4 21V8l8-5 8 5v13M9 21v-6h6v6M8 11h.01M12 11h.01M16 11h.01"/>', bs: '<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
+  cf: '<path d="M3 12h4l3-8 4 16 3-8h4"/>', pnl: '<path d="M3 17l6-6 4 4 8-9M15 6h6v6"/>', owner: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>', investor: '<circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 6"/>',
+};
+const nico = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${NICO[k]}</svg>`;
 const HICO = {
   tok: '<svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16M8 15l3-4 3 3 5-7"/></svg>',
   ctx: '<svg viewBox="0 0 24 24"><path d="M12 3v9h9"/><circle cx="12" cy="12" r="9"/></svg>',
@@ -84,10 +89,11 @@ async function vHome(id) {
   if (!id && runs.length) id = runs[0].id;
   const ST = META.stages;   // 6 chặng
   const TAGS = ['INPUT', 'STAGE 1', 'STAGE 2', 'STAGE 3', 'STAGE 4', 'REPORT A', 'REPORT B'];
+  const NK = ['in', 'company', 'bs', 'cf', 'pnl', 'owner', 'investor'];
   const nodes = [{ k: 'in', name: 'Input Data' }, ...ST.slice(0, 4).map((s) => ({ k: s.id, name: s.en || s.name })), ...ST.slice(4).map((s) => ({ k: s.id, name: s.en || s.name, branch: true }))];
   const EDGES = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [4, 6]];
   const nodeHtml = (n, i) => `<div class="hn pending ${n.branch ? 'branch' : ''}" data-i="${i}" ${i > 0 ? 'tabindex="0" role="button"' : ''}><i class="port l"></i><i class="port r"></i>
-    <div class="hn-t"><span>${TAGS[i]}</span><span class="hn-ico"></span></div><b class="hn-n">${esc(n.name)}</b><div class="hn-s"></div><div class="hn-x"></div><button class="hn-err" hidden>Details</button></div>`;
+    <div class="hn-top"><span class="hn-i">${nico(NK[i])}</span><span class="hn-t">${TAGS[i]}</span><span class="hn-ico"></span></div><b class="hn-n">${esc(n.name)}</b><div class="hn-s"></div><div class="hn-x"></div><button class="hn-err" hidden>Details</button></div>`;
   view.innerHTML = homeHero() + `
   <div class="card homebar">
     <div class="hb-strip">
@@ -111,13 +117,15 @@ async function vHome(id) {
   const states = (r) => nodes.map((n, i) => (i === 0 ? (r ? 'done' : 'pending') : (r?.stages?.[i - 1]?.status || 'pending')));
   const drawEdges = () => {
     svg.setAttribute('width', 0); svg.setAttribute('height', 0);
-    const fr = flow.getBoundingClientRect(); svg.setAttribute('width', flow.scrollWidth); svg.setAttribute('height', flow.scrollHeight);
+    svg.setAttribute('width', flow.scrollWidth); svg.setAttribute('height', flow.scrollHeight);
+    // toạ độ theo offsetLeft/offsetTop (không bị ảnh hưởng bởi transform của hiệu ứng hiện ra) → đường nối luôn thẳng hàng
+    const off = (el) => { let x = 0, y = 0, e = el; while (e && e !== flow) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; } return { x, y, w: el.offsetWidth, h: el.offsetHeight }; };
     let h = '';
     EDGES.forEach(([ia, ib], i) => {
-      const a = nodeEls[ia].getBoundingClientRect(), b = nodeEls[ib].getBoundingClientRect();
-      const x1 = a.right - fr.left + flow.scrollLeft, y1 = a.top + a.height / 2 - fr.top + flow.scrollTop, x2 = b.left - fr.left + flow.scrollLeft, y2 = b.top + b.height / 2 - fr.top + flow.scrollTop, xm = (x1 + x2) / 2;
+      const a = off(nodeEls[ia]), b = off(nodeEls[ib]);
+      const x1 = a.x + a.w, y1 = Math.round(a.y + a.h / 2), x2 = b.x, y2 = Math.round(b.y + b.h / 2), xm = (x1 + x2) / 2;
       const d = Math.abs(y1 - y2) < 1 ? `M${x1},${y1} L${x2},${y2}` : `M${x1},${y1} C${xm},${y1} ${xm},${y2} ${x2},${y2}`;
-      h += `<g class="he idle" data-e="${i}"><path class="base" d="${d}"/>${[0, 1, 2].map((k) => `<circle class="dot" r="${3.2 - k * .8}"><animateMotion dur="1.6s" begin="${(k * .1).toFixed(1)}s" repeatCount="indefinite" path="${d}"/></circle>`).join('')}<path class="arrow" d="M${x2 - 9},${y2 - 5} L${x2 - 1},${y2} L${x2 - 9},${y2 + 5}z"/></g>`;
+      h += `<g class="he idle" data-e="${i}"><path class="base" d="${d}"/>${[0, 1, 2, 3, 4].map((k) => `<circle class="dot p${k}" r="${k === 0 ? 3.4 : 2.6 - k * .35}"><animateMotion dur="${k < 2 ? 2.2 : 1.5}s" begin="${(k * .16 + i * .3).toFixed(2)}s" repeatCount="indefinite" calcMode="spline" keyTimes="0;1" keySplines=".4 0 .3 1" path="${d}"/></circle>`).join('')}<path class="arrow" d="M${x2 - 9},${y2 - 5} L${x2 - 1},${y2} L${x2 - 9},${y2 + 5}z"/></g>`;
     });
     svg.innerHTML = h; applyEdges();
   };
@@ -189,7 +197,7 @@ async function vHome(id) {
   const rs = $('#runsel'); if (rs) rs.onchange = () => (location.hash = '#home/' + rs.value);
   window.onresize = drawEdges;
   const fetchRun = async () => { const r = await jget('/api/runs/' + id); update(r); return r; };
-  drawEdges(); setTimeout(drawEdges, 1500);
+  flow.addEventListener('animationend', (e) => { if (e.target.classList && e.target.classList.contains('hn')) drawEdges(); }); drawEdges(); setTimeout(drawEdges, 1500); if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => requestAnimationFrame(drawEdges));
   if (!id) { update(null); return; }
   let r = await fetchRun(); requestAnimationFrame(drawEdges); setTimeout(drawEdges, 1500);
   const startPoll = () => { stopPoll(); poll = setInterval(async () => { try { const x = await fetchRun(); if (!x.running) stopPoll(); } catch { stopPoll(); } }, 1000); };
