@@ -6,6 +6,8 @@ const SIDE_ICONS = {
   skills: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
   memory: '<rect x="4" y="3" width="16" height="6" rx="2"/><rect x="4" y="13" width="16" height="6" rx="2"/><path d="M8 6h.01M8 16h.01"/>',
   history: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  in: '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>', company: '<path d="M4 21V8l8-5 8 5v13M9 21v-6h6v6M8 11h.01M12 11h.01M16 11h.01"/>', bs: '<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
+    cf: '<path d="M3 12h4l3-8 4 16 3-8h4"/>', pnl: '<path d="M3 17l6-6 4 4 8-9M15 6h6v6"/>', owner: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>', investor: '<circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 6"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   moon: '<path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/>',
   chev: '<path d="M15 6l-6 6 6 6"/>',

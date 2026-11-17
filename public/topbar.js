@@ -95,9 +95,3 @@
   (function loop() { const go = () => { (document.hidden ? Promise.resolve() : poll()).finally(() => setTimeout(go, data.running ? 3000 : 8000)); }; go(); })();
   window.refreshActivity = poll;   // gọi ngay sau khi bấm chạy
 })();
-
-/* ---------- đổi giao diện sáng / tối ---------- */
-(function () {
-  const root = document.documentElement, btn = document.getElementById('theme-btn'); if (!btn) return;
-  btn.onclick = () => { const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'; root.setAttribute('data-theme', next); try { localStorage.setItem('fsa-theme', next); } catch {} };
-})();

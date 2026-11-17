@@ -65,11 +65,6 @@ function openAudienceModal(r, opt = {}) {
 }
 window.openAudienceModal = openAudienceModal;
 
-const NICO = {
-  in: '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>', company: '<path d="M4 21V8l8-5 8 5v13M9 21v-6h6v6M8 11h.01M12 11h.01M16 11h.01"/>', bs: '<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
-  cf: '<path d="M3 12h4l3-8 4 16 3-8h4"/>', pnl: '<path d="M3 17l6-6 4 4 8-9M15 6h6v6"/>', owner: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>', investor: '<circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 6"/>',
-};
-const nico = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${NICO[k]}</svg>`;
 const HICO = {
   tok: '<svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16M8 15l3-4 3 3 5-7"/></svg>',
   ctx: '<svg viewBox="0 0 24 24"><path d="M12 3v9h9"/><circle cx="12" cy="12" r="9"/></svg>',
@@ -77,8 +72,22 @@ const HICO = {
   cost: '<svg viewBox="0 0 24 24"><path d="M12 3v18M16.5 7.5C15.5 6.3 14 5.7 12 5.7c-2.6 0-4.2 1.2-4.2 3 0 4.2 8.6 2 8.6 6.3 0 1.8-1.7 3.3-4.4 3.3-2.1 0-3.8-.7-4.8-2"/></svg>',
 };
 // Hiệu ứng "hiện ra lần lượt" mọi phần tử khi vào Home
-function revealHome() {
+function revealHome(fromInner) {
   const sel = ['.lp-nav', '.lp-pill', '.lp-stage h2', '.lp-stage > p', '.lp-cta', '.lp-globe', '.lp-card', '.lp-bar', '.homebar', '#repbar .rep-banner', '.hf-head', '.hf-canvas .hn', '.hf-legend', '.hf-table'];
+  if (fromInner) {
+    // Quay về từ trang khác: quả cầu hiện trước → 4 thẻ "bung" ra từ quả cầu về hai bên → các phần còn lại hiện sau
+    const globe = view.querySelector('.lp-globe'); const gr = globe ? globe.getBoundingClientRect() : null;
+    const gx = gr ? gr.left + gr.width / 2 : innerWidth / 2, gy = gr ? gr.top + gr.height / 2 : innerHeight / 2;
+    if (globe) { globe.classList.add('rv', 'first'); }
+    const cards = [...view.querySelectorAll('.lp-card')], rects = cards.map((c) => c.getBoundingClientRect());   // đọc hết trước, ghi sau (tránh ép layout nhiều lần)
+    cards.forEach((c, k) => {
+      const r = rects[k]; c.style.setProperty('--dx', Math.round(gx - (r.left + r.width / 2)) + 'px'); c.style.setProperty('--dy', Math.round(gy - (r.top + r.height / 2)) + 'px'); c.style.setProperty('--bi', k);
+      c.classList.add('rv-burst');
+    });
+    let i = 0;
+    sel.filter((s) => !['.lp-nav', '.lp-globe', '.lp-card'].includes(s)).forEach((s) => view.querySelectorAll(s).forEach((el) => { el.classList.add('rv', 'rv-late'); el.dataset.rv = '1'; el.style.setProperty('--i', i++); }));
+    return;
+  }
   let i = 0; sel.forEach((s) => view.querySelectorAll(s).forEach((el) => { el.classList.add('rv'); el.dataset.rv = '1'; el.style.setProperty('--i', i++); }));
 }
 
@@ -93,7 +102,7 @@ async function vHome(id) {
   const nodes = [{ k: 'in', name: 'Input Data' }, ...ST.slice(0, 4).map((s) => ({ k: s.id, name: s.en || s.name })), ...ST.slice(4).map((s) => ({ k: s.id, name: s.en || s.name, branch: true }))];
   const EDGES = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [4, 6]];
   const nodeHtml = (n, i) => `<div class="hn pending ${n.branch ? 'branch' : ''}" data-i="${i}" ${i > 0 ? 'tabindex="0" role="button"' : ''}><i class="port l"></i><i class="port r"></i>
-    <div class="hn-top"><span class="hn-i">${nico(NK[i])}</span><span class="hn-t">${TAGS[i]}</span><span class="hn-ico"></span></div><b class="hn-n">${esc(n.name)}</b><div class="hn-s"></div><div class="hn-x"></div><button class="hn-err" hidden>Details</button></div>`;
+    <div class="hn-top"><span class="hn-i">${sico(NK[i], 16)}</span><span class="hn-t">${TAGS[i]}</span><span class="hn-ico"></span></div><b class="hn-n">${esc(n.name)}</b><div class="hn-s"></div><div class="hn-x"></div><button class="hn-err" hidden>Details</button></div>`;
   view.innerHTML = homeHero() + `
   <div class="card homebar">
     <div class="hb-strip">
@@ -115,8 +124,8 @@ async function vHome(id) {
   const flow = $('#flow'), svg = $('#edges'), nodeEls = [...view.querySelectorAll('.hn')];
   let run = null, prev = {}, lastStates = [], lastSig = '';
   const states = (r) => nodes.map((n, i) => (i === 0 ? (r ? 'done' : 'pending') : (r?.stages?.[i - 1]?.status || 'pending')));
+  let edgeRaf = 0; const scheduleEdges = () => { if (!edgeRaf) edgeRaf = requestAnimationFrame(() => { edgeRaf = 0; drawEdges(); }); };
   const drawEdges = () => {
-    svg.setAttribute('width', 0); svg.setAttribute('height', 0);
     svg.setAttribute('width', flow.scrollWidth); svg.setAttribute('height', flow.scrollHeight);
     // toạ độ theo offsetLeft/offsetTop (không bị ảnh hưởng bởi transform của hiệu ứng hiện ra) → đường nối luôn thẳng hàng
     const off = (el) => { let x = 0, y = 0, e = el; while (e && e !== flow) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; } return { x, y, w: el.offsetWidth, h: el.offsetHeight }; };
@@ -165,7 +174,7 @@ async function vHome(id) {
       if (el.className.includes(' pop') || el.className.includes(' shake')) setTimeout(() => el.classList.remove('pop', 'shake'), 1400);
       prev[i] = s;
     });
-    { const sig = nodeEls.map((e) => e.offsetHeight + ':' + e.offsetWidth).join(','); if (sig !== lastSig) { lastSig = sig; requestAnimationFrame(drawEdges); } else applyEdges(); }
+    { const sig = nodeEls.map((e) => e.offsetHeight + ':' + e.offsetWidth).join(','); if (sig !== lastSig) { lastSig = sig; scheduleEdges(); } else applyEdges(); }
     // thanh chọn đối tượng báo cáo
     const bar = $('#repbar'); const both = !!r && ['owner', 'investor'].every((a) => r.reports?.[a]?.status === 'done');
     if (waiting && !both) {
@@ -192,15 +201,16 @@ async function vHome(id) {
         return `<tr class="${s?.status === 'error' ? 'click' : ''}" data-err="${i}"><td><b>${i + 1}. ${esc(sg.en || sg.name)}</b>${i >= 4 ? ' <span class="pill mut">branch</span>' : ''}</td><td>${esc(s?.model || '—')}</td><td>${statusPillEn(s?.status || 'pending')}</td><td>${u ? fmt(u.input + u.cacheRead + u.cacheCreate) : '—'}</td><td>${u ? fmt(u.output) : '—'}</td><td>${u ? ((ctx / s.contextWindow) * 100).toFixed(1) + '%' : '—'}</td><td>${s?.ms ? dur(s.ms) : '—'}</td></tr>`; }).join(''));
     view.querySelectorAll('#htbl tr[data-err].click').forEach((tr) => (tr.onclick = () => showError(r, +tr.dataset.err)));
   };
-  revealHome();
+  revealHome(!!window.__prevView && window.__prevView !== 'home');
   window.__lpSlider && window.__lpSlider();
   const rs = $('#runsel'); if (rs) rs.onchange = () => (location.hash = '#home/' + rs.value);
-  window.onresize = drawEdges;
+  window.onresize = scheduleEdges;
   const fetchRun = async () => { const r = await jget('/api/runs/' + id); update(r); return r; };
-  flow.addEventListener('animationend', (e) => { if (e.target.classList && e.target.classList.contains('hn')) drawEdges(); }); drawEdges(); setTimeout(drawEdges, 1500); if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => requestAnimationFrame(drawEdges));
+  flow.addEventListener('animationend', (e) => { if (e.target.classList && e.target.classList.contains('hn')) scheduleEdges(); });   // vị trí thật chỉ ổn định khi hiệu ứng hiện ra xong
+  drawEdges(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(scheduleEdges);
   if (!id) { update(null); return; }
-  let r = await fetchRun(); requestAnimationFrame(drawEdges); setTimeout(drawEdges, 1500);
+  let r = await fetchRun();
   const startPoll = () => { stopPoll(); poll = setInterval(async () => { try { const x = await fetchRun(); if (!x.running) stopPoll(); } catch { stopPoll(); } }, 1000); };
-  window.__homeRefresh = async () => { const x = await fetchRun(); if (x.running) startPoll(); requestAnimationFrame(drawEdges); return x; };
+  window.__homeRefresh = async () => { const x = await fetchRun(); if (x.running) startPoll(); scheduleEdges(); return x; };
   if (r.running) startPoll();
 }

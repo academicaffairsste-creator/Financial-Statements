@@ -288,8 +288,8 @@ async function refreshSkills() { try { window.SK = await jget('/api/skills/statu
 // ---- Router ----
 async function route() {
   stopPoll(); window.onresize = null; window.ondragover = null; window.ondrop = null; closeModal();
-  const prevV = window.__curV; const _lg = document.querySelector('.lp-logo'); const logoRect = _lg ? _lg.getBoundingClientRect() : null;
-  const [v, arg] = (location.hash.slice(1) || 'home').split('/'); window.__curV = v; { const p = document.querySelector('.lp-nav .nav-pill'); window.__navPrev = p ? p.getBoundingClientRect() : null; } document.documentElement.classList.toggle('is-home', v === 'home'); renderSide(v === 'new' ? 'analysis' : v);
+  const prevV = window.__curV; const _lg = window.__curV === 'home' ? document.querySelector('.lp-logo') : null; const logoRect = _lg ? _lg.getBoundingClientRect() : null;
+  const [v, arg] = (location.hash.slice(1) || 'home').split('/'); window.__curV = v; window.__prevView = prevV; { const p = document.querySelector('.lp-nav .nav-pill'); window.__navPrev = p ? p.getBoundingClientRect() : null; } document.documentElement.classList.toggle('is-home', v === 'home'); renderSide(v === 'new' ? 'analysis' : v);
   await refreshSkills();
   try {
     if (v === 'home') await vHome(arg);

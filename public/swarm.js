@@ -3,15 +3,13 @@
    thứ tự: thanh bên trái → từng mục của trang (cuộn xuống dựng nốt phần dưới) → cuộn ngược lên → cả đàn bay vào logo FinLens.
    Bấm chuột hoặc nhấn phím bất kỳ để bỏ qua. */
 (function () {
-  const NAMES = ['ROE', 'FCF', 'EBIT', 'CFO', 'DSO', 'Assets', 'Equity', 'Margin', 'Debt', 'Cash'];
-  // fill / stroke / nền nhãn / chữ nhãn / ánh sáng — vàng, đen viền vàng, đỏ sậm, champagne
-  const SKINS = [
-    { fill: '#F2D9A0', stroke: '#2a0a10', chip: '#F2D9A0', ink: '#2a0a10', glow: 'rgba(0,0,0,.45)' },
-    { fill: '#15100d', stroke: '#E3C27D', chip: '#15100d', ink: '#E8CD93', glow: 'rgba(227,194,125,.85)', edge: '#E3C27D' },
-    { fill: '#8E1B2E', stroke: '#2a0a10', chip: '#8E1B2E', ink: '#F2E5C6', glow: 'rgba(0,0,0,.5)' },
-    { fill: '#15100d', stroke: '#E3C27D', chip: '#15100d', ink: '#E8CD93', glow: 'rgba(227,194,125,.85)', edge: '#E3C27D' },
-    { fill: '#D9B26A', stroke: '#2a0a10', chip: '#D9B26A', ink: '#2a0a10', glow: 'rgba(0,0,0,.45)' },
-  ];
+  const NAMES = ['ROE', 'FCF', 'EBIT', 'CFO', 'DSO'];
+  // vàng · đen viền vàng (có ánh vàng) · đỏ sậm · champagne
+  const GOLD = { fill: '#F2D9A0', stroke: '#2a0a10', ink: '#2a0a10', glow: 'rgba(0,0,0,.45)' };
+  const SAND = { fill: '#D9B26A', stroke: '#2a0a10', ink: '#2a0a10', glow: 'rgba(0,0,0,.45)' };
+  const BLACK = { fill: '#15100d', stroke: '#E3C27D', ink: '#E8CD93', glow: 'rgba(227,194,125,.85)', edge: '#E3C27D' };
+  const RED = { fill: '#8E1B2E', stroke: '#2a0a10', ink: '#F2E5C6', glow: 'rgba(0,0,0,.5)' };
+  const SKINS = [GOLD, BLACK, RED, BLACK, SAND];
   const SLOW = 1.0;   // hệ số tốc độ: tăng để chậm hơn nữa
   const rect = (e) => e.getBoundingClientRect();
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms * SLOW));
@@ -20,7 +18,7 @@
   function cursor(skin, name) {
     const d = document.createElement('div'); d.className = 'sw-cur';
     d.style.filter = `drop-shadow(0 0 7px ${skin.glow}) drop-shadow(0 4px 8px rgba(0,0,0,.5))`;
-    d.innerHTML = `<svg width="22" height="22" viewBox="0 0 24 24"><path d="M3 2l7.5 19 2.6-7.9L21 10.5z" fill="${skin.fill}" stroke="${skin.stroke}" stroke-width="1.4" stroke-linejoin="round"/></svg><span style="background:${skin.chip};color:${skin.ink};${skin.edge ? `border:1px solid ${skin.edge};box-shadow:0 0 8px ${skin.glow}` : ''}">${name}</span>`;
+    d.innerHTML = `<svg width="22" height="22" viewBox="0 0 24 24"><path d="M3 2l7.5 19 2.6-7.9L21 10.5z" fill="${skin.fill}" stroke="${skin.stroke}" stroke-width="1.4" stroke-linejoin="round"/></svg><span style="background:${skin.fill};color:${skin.ink};${skin.edge ? `border:1px solid ${skin.edge};box-shadow:0 0 8px ${skin.glow}` : ''}">${name}</span>`;
     document.body.appendChild(d); return d;
   }
   function ripple(p) {
@@ -47,7 +45,8 @@
     else if (t.matches('.top')) k = [t.querySelector('h1'), ...t.querySelectorAll('.top-r > *')];
     else if (t.matches('.fs-tools')) k = [...t.children];
     else k = [...t.querySelectorAll('h2, h3, .sub, p, .btn, .fs-tools, .grid-wrap, .tbl, .fsum, .fcard, .drop, .issue, .stat, .hb-strip, .sec')];
-    return k.filter((e, i, arr) => e && e !== t && arr.indexOf(e) === i && !k.some((o) => o && o !== e && o.contains(e)) && rect(e).width > 0).slice(0, 18);
+    k = k.filter(Boolean).slice(0, 40);   // danh sách có thể rất dài (bảng lớn): cắt sớm trước khi lọc lồng nhau
+    return k.filter((e, i) => e !== t && k.indexOf(e) === i && !k.some((o) => o !== e && o.contains(e)) && rect(e).width > 0).slice(0, 18);
   }
   window.swarmAbort = function () {
     window.__swarmTok = (window.__swarmTok || 0) + 1;
@@ -111,8 +110,7 @@
     const lg = document.querySelector('.sb-logo svg'); const lr = lg ? rect(lg) : null;
     const dest = lr ? { x: lr.left + lr.width / 2 - 8, y: lr.top + lr.height / 2 - 6 } : origin;
     await Promise.all(curs.map(async (cu, i) => { await sleep(i * 110); if (!alive()) return; await fly(cu.c, cu.pos, dest, 950 + i * 60, 220, 1, .15, true); }));
-    curs.forEach(({ c }) => c.remove());
-    window.swarmAbort();
+    window.swarmAbort();   // gỡ con trỏ, gợn sóng và các listener
     const logo = document.querySelector('.sb-logo'); if (logo) { logo.classList.remove('pulse'); void logo.offsetWidth; logo.classList.add('pulse'); setTimeout(() => logo.classList.remove('pulse'), 900); }
   };
 })();

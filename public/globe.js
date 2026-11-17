@@ -41,7 +41,7 @@
   window.__startGlobe = function (canvas) {
     if (!canvas || canvas.__g) return; canvas.__g = 1;
     const ctx = canvas.getContext('2d'); let W = 0, H = 0, dpr = 1, raf = 0, t0 = performance.now(), visible = true;
-    const size = () => { dpr = Math.min(2, window.devicePixelRatio || 1); W = canvas.clientWidth; H = canvas.clientHeight; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
+    const size = () => { dpr = Math.min(2, window.devicePixelRatio || 1); const w = canvas.clientWidth, hh = canvas.clientHeight; if (w === W && hh === H && canvas.width) return; W = w; H = hh; /* clientWidth (không phải getBoundingClientRect): không bị scale của animation hiện ra làm sai */ canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
     size(); const ro = window.ResizeObserver ? new ResizeObserver(size) : null; ro && ro.observe(canvas);
     const io = window.IntersectionObserver ? new IntersectionObserver((e) => { visible = e[0].isIntersecting; }) : null; io && io.observe(canvas);
     const tilt = .36, ct = Math.cos(tilt), st = Math.sin(tilt);
