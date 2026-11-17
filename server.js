@@ -17,12 +17,12 @@ fs.mkdirSync(SCRATCH, { recursive: true });
 
 // 4 chặng chạy tuần tự + 2 nhánh báo cáo (người dùng chọn đối tượng sau khi xong chặng 4)
 const STAGES = [
-  { id: '01-company', name: 'Thông tin công ty', short: 'Company', kind: 'company' },
-  { id: '02-balance-sheet', name: 'Balance Sheet', short: 'Balance Sheet', kind: 'bs' },
-  { id: '03-cash-flow', name: 'Cash Flow', short: 'Cash Flow', kind: 'cf' },
-  { id: '04-pnl', name: 'P&L', short: 'P&L', kind: 'pnl' },
-  { id: '05-owner-report', name: 'Báo cáo Chủ doanh nghiệp', short: 'Chủ doanh nghiệp', kind: 'report', audience: 'owner' },
-  { id: '06-investor-report', name: 'Báo cáo Nhà đầu tư', short: 'Nhà đầu tư', kind: 'report', audience: 'investor' },
+  { id: '01-company', name: 'Thông tin công ty', en: 'Company Profile', short: 'Company', kind: 'company' },
+  { id: '02-balance-sheet', name: 'Balance Sheet', en: 'Balance Sheet', short: 'Balance Sheet', kind: 'bs' },
+  { id: '03-cash-flow', name: 'Cash Flow', en: 'Cash Flow', short: 'Cash Flow', kind: 'cf' },
+  { id: '04-pnl', name: 'P&L', en: 'P&L', short: 'P&L', kind: 'pnl' },
+  { id: '05-owner-report', name: 'Báo cáo Chủ doanh nghiệp', en: 'Owner Report', short: 'Chủ doanh nghiệp', kind: 'report', audience: 'owner' },
+  { id: '06-investor-report', name: 'Báo cáo Nhà đầu tư', en: 'Investor Report', short: 'Nhà đầu tư', kind: 'report', audience: 'investor' },
 ];
 const FLOW_END = 3;                       // chặng cuối của luồng tuần tự (P&L); sau đó chờ người dùng chọn đối tượng báo cáo
 const REPORT_IDX = { owner: 4, investor: 5 };
@@ -341,7 +341,7 @@ function knowledgeText(stageId) {
 function companyMd(run) {
   const c = (run.form && run.form.company) || {}; const ctx = rd(path.join(runDir(run.id), '00-input', 'context.txt'));
   const L = [
-    '- Tên công ty: ' + (c.name || '(chưa có)'), '- Mã chứng khoán: ' + (c.ticker || '(không có)'), '- Ngành: ' + (c.industry || '(chưa có)'),
+    '- Ngành nghề (công ty không cung cấp tên riêng): ' + (c.industry || '(chưa có)'),
     '- Niêm yết: ' + (c.listed === 'unlisted' ? 'Chưa niêm yết' : 'Đã niêm yết'), '- Năm thành lập: ' + (c.founded || '(không khai báo)'), '- Trụ sở: ' + (c.hq || '(không khai báo)'), '- Số nhân sự: ' + (c.employees || '(không khai báo)'),
     '- Loại báo cáo: ' + (c.basis || '(không khai báo)'), '- Kết thúc năm tài chính: ' + (c.fyEnd || '(không khai báo)'), '- Đơn vị kiểm toán: ' + (c.auditor || '(không khai báo)'), '- Tiền tệ: ' + (c.currency || 'VND'),
     '- Số cổ phiếu lưu hành: ' + (c.shares || '(không khai báo)'), '- Giá cổ phiếu hiện tại: ' + (c.sharePrice || '(không khai báo)'),
@@ -644,7 +644,7 @@ app.post('/api/runs/:id/start', (req, res) => {
   const { company, models, only, gate } = req.body;
   if (gate !== undefined) run.gate = gate && gate.enabled ? { enabled: true, model: modelName(gate.model) } : { enabled: false };
   const c = cleanCompany(company || (run.form && run.form.company));
-  if (!c.name) return res.status(400).json({ error: 'Cần nhập tên công ty (bước 1).' });
+  c.name = c.name || c.industry || 'Doanh nghiệp';   // giao diện không còn hỏi tên/mã: lấy ngành nghề làm nhãn của lần chạy
   const have = FS_.load(runDir(run.id)); const lack = FS_.KINDS.filter((k) => !have[k]);
   if (lack.length) return res.status(400).json({ error: 'Chưa nạp: ' + lack.map((k) => FS_.KIND_NAME[k]).join(', ') + '.' });
   run.form = { ...(run.form || {}), company: c }; run.file = c.name + (c.ticker ? ' (' + c.ticker + ')' : '');

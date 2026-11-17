@@ -26,19 +26,19 @@ const sevCls = { error: 'err', warn: 'warn', info: 'info' };
 
 // ---------- trạng thái từng bước ----------
 const kStat = (k) => { const f = A.fs[k]; if (!f || !f.st) return 'todo'; const e = f.issues.filter((i) => i.sev === 'error').length; return e ? 'bad' : f.issues.some((i) => i.sev === 'warn') ? 'warn' : 'ok'; };
-const stepState = (i) => (i === 0 ? (A.company.name.trim() ? 'ok' : 'todo') : i <= 3 ? kStat(KINDS[i - 1]) : (stepState(0) === 'ok' && KINDS.every((k) => kStat(k) !== 'todo') ? 'ok' : 'todo'));
-const missing = () => { const m = []; if (!A.company.name.trim()) m.push('Nhập tên công ty (bước 1)'); KINDS.forEach((k, i) => { if (!A.fs[k] || !A.fs[k].st) m.push(`Nạp ${KNAME[k]} (bước ${i + 2})`); else if (A.fs[k].picking) m.push(`Chọn bảng cho ${KNAME[k]}`); }); return m; };
+const stepState = (i) => (i === 0 ? (A.company.industry.trim() ? 'ok' : 'todo') : i <= 3 ? kStat(KINDS[i - 1]) : (stepState(0) === 'ok' && KINDS.every((k) => kStat(k) !== 'todo') ? 'ok' : 'todo'));
+const missing = () => { const m = []; if (!A.company.industry.trim()) m.push('Nhập ngành nghề của công ty (bước 1)'); KINDS.forEach((k, i) => { if (!A.fs[k] || !A.fs[k].st) m.push(`Nạp ${KNAME[k]} (bước ${i + 2})`); else if (A.fs[k].picking) m.push(`Chọn bảng cho ${KNAME[k]}`); }); return m; };
 
 // ---------- khung wizard ----------
 function vAnalysis() {
   $('#title').textContent = 'Phân tích mới'; setMeter(null);
-  view.innerHTML = `<div class="fs-steps" id="steps"></div><div id="panel" style="margin-top:14px"></div>`;
+  view.innerHTML = `<div id="panel"></div>`;
   drawSteps(); drawPanel();
 }
 function drawSteps() {
-  const host = $('#steps'); if (!host) return;
-  host.innerHTML = WSTEPS.map((s, i) => `<button type="button" class="fs-step ${i === A.step ? 'on' : ''} ${stepState(i)}" data-i="${i}"><span class="n">${stepState(i) === 'ok' ? '✓' : stepState(i) === 'bad' ? '!' : i + 1}</span><span><b>${esc(s.name)}</b><small>${esc(s.sub)}</small></span></button>`).join('');
-  host.querySelectorAll('.fs-step').forEach((b) => (b.onclick = () => { A.step = +b.dataset.i; drawSteps(); drawPanel(); }));
+  const host = document.getElementById('side-steps'); if (!host) return;
+  host.innerHTML = WSTEPS.map((s, i) => `<button type="button" class="sp-step ${i === A.step ? 'on' : ''} ${stepState(i)}" data-i="${i}"><span class="n">${stepState(i) === 'ok' ? '✓' : stepState(i) === 'bad' ? '!' : i + 1}</span><span><b>${esc(s.name)}</b><small>${esc(s.sub)}</small></span></button>`).join('');
+  host.querySelectorAll('.sp-step').forEach((b) => (b.onclick = () => { A.step = +b.dataset.i; drawSteps(); drawPanel(); window.scrollTo({ top: 0, behavior: 'smooth' }); }));
 }
 function nav(next) { return `<div class="fs-tools" style="justify-content:space-between;margin-top:16px"><button class="btn ghost" data-go="${A.step - 1}" ${A.step === 0 ? 'disabled' : ''}>← Quay lại</button>${next || ''}</div>`; }
 function bindNav() { view.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => { A.step = +b.dataset.go; drawSteps(); drawPanel(); window.scrollTo({ top: 0, behavior: 'smooth' }); })); }
@@ -50,28 +50,22 @@ function drawPanel() {
 // ---------- 1. Thông tin công ty ----------
 function drawCompany(host) {
   const c = A.company;
-  const f = (k, label, o = {}) => `<div class="${o.full ? 'full' : ''}"><label>${label}${o.req ? ' ' + REQ : ''}</label>${o.area ? `<textarea data-c="${k}" placeholder="${esc(o.ph || '')}">${esc(c[k])}</textarea>` : o.sel ? `<select data-c="${k}">${o.sel.map(([v, t]) => `<option value="${v}" ${c[k] === v ? 'selected' : ''}>${t}</option>`).join('')}</select>` : `<input data-c="${k}" value="${esc(c[k])}" placeholder="${esc(o.ph || '')}" ${o.type ? `type="${o.type}"` : ''}>`}</div>`;
-  host.innerHTML = `<div class="card"><h2>1 · Thông tin công ty</h2><p class="sub">Điền những gì bạn biết — chỗ nào trống, hệ thống ghi rõ là <b>[Thiếu thông tin]</b> chứ không tự bịa.</p>
-    <div class="fs-form">
-      ${f('name', 'Tên công ty', { req: 1, ph: 'VD: Công ty Cổ phần ABC' })}${f('ticker', 'Mã chứng khoán', { ph: 'VD: ABC (nếu niêm yết)' })}
-      ${f('industry', 'Ngành / lĩnh vực', { ph: 'VD: Năng lượng, bán lẻ, bất động sản…' })}${f('listed', 'Tình trạng', { sel: [['listed', 'Đã niêm yết'], ['unlisted', 'Chưa niêm yết']] })}
-      ${f('activity', 'Hoạt động kinh doanh chính', { area: 1, full: 1, ph: 'Doanh nghiệp làm gì, bán cho ai, kiếm tiền thế nào…' })}
-      ${f('founded', 'Năm thành lập')}${f('hq', 'Trụ sở')}${f('employees', 'Số nhân sự')}${f('auditor', 'Đơn vị kiểm toán')}
-      ${f('basis', 'Loại báo cáo', { sel: BASIS.map((b) => [b, b || '— chưa rõ —']) })}${f('fyEnd', 'Kết thúc năm tài chính', { ph: 'VD: 31/12' })}
-      ${f('shares', 'Số cổ phiếu lưu hành (không bắt buộc)', { ph: 'Để tính P/B', type: 'text' })}${f('sharePrice', 'Giá cổ phiếu hiện tại (không bắt buộc)', { ph: 'Để tính P/E, P/B — không nhập thì bỏ qua định giá', type: 'text' })}
-      ${f('ownerGoals', 'Chủ doanh nghiệp muốn biết điều gì?', { area: 1, full: 1, ph: 'VD: Có đủ tiền trả nợ năm sau không? Chi phí nào đang ăn lợi nhuận?' })}
-      ${f('investorGoals', 'Nhà đầu tư quan tâm điều gì?', { area: 1, full: 1, ph: 'VD: ROE có bền vững không? Lợi nhuận có thành tiền không?' })}
-      ${f('notes', 'Ghi chú thêm', { area: 1, full: 1 })}
-    </div>
-    <div class="sec" style="margin-top:14px"><div class="sec-h"><b>Mô tả công ty dạng file</b> <small style="color:var(--mut)">(không bắt buộc · .docx .pdf .md .txt)</small></div><div id="ctxdz"></div></div>
-    ${nav(`<button class="btn acc" data-go="1">Tiếp: Balance Sheet →</button>`)}</div>`;
-  host.querySelectorAll('[data-c]').forEach((el) => { el.oninput = el.onchange = () => { A.company[el.dataset.c] = el.value; saveCompanySoon(); if (el.dataset.c === 'name') drawSteps(); }; });
+  const f = (k, label, o = {}) => `<div class="fld ${o.full ? 'full' : ''}"><label>${label}${o.req ? ' ' + REQ : ''}</label>${o.area ? `<textarea data-c="${k}" placeholder="${esc(o.ph || '')}">${esc(c[k])}</textarea>` : o.sel ? `<select data-c="${k}">${o.sel.map(([v, t]) => `<option value="${v}" ${c[k] === v ? 'selected' : ''}>${t}</option>`).join('')}</select>` : `<input data-c="${k}" value="${esc(c[k])}" placeholder="${esc(o.ph || '')}" ${o.type ? `type="${o.type}"` : ''}>`}</div>`;
+  const sec = (ico, title, sub, body) => `<section class="fsec"><div class="fsec-h"><span class="fsec-i">${sico(ico, 18)}</span><div><b>${title}</b><small>${sub}</small></div></div><div class="fs-form">${body}</div></section>`;
+  host.innerHTML = `<div class="pg-head"><span class="pg-step">Bước 1/5</span><h2>Thông tin công ty</h2><p>Chỉ cần cho biết ngành nghề của công ty. Mục nào để trống, báo cáo sẽ ghi rõ <b>[Thiếu thông tin]</b> chứ không tự bịa.</p></div>
+    ${sec('home', 'Ngành nghề', 'Công ty hoạt động trong lĩnh vực nào', f('industry', 'Ngành nghề / lĩnh vực', { req: 1, full: 1, ph: 'VD: Năng lượng, bán lẻ, bất động sản, sản xuất…' }) + f('activity', 'Mô tả hoạt động kinh doanh', { area: 1, full: 1, ph: 'Công ty làm gì, bán cho ai, kiếm tiền bằng cách nào…' }) + f('listed', 'Tình trạng niêm yết', { sel: [['listed', 'Đã niêm yết'], ['unlisted', 'Chưa niêm yết']] }) + f('employees', 'Số nhân sự (không bắt buộc)'))}
+    ${sec('history', 'Cách lập báo cáo', 'Không bắt buộc', f('basis', 'Loại báo cáo', { sel: BASIS.map((b) => [b, b || '— chưa rõ —']) }) + f('fyEnd', 'Kết thúc năm tài chính', { ph: 'VD: 31/12' }) + f('auditor', 'Đơn vị kiểm toán') + f('founded', 'Năm thành lập'))}
+    ${sec('run', 'Dữ liệu thị trường', 'Không bắt buộc — để tính P/E và P/B', f('shares', 'Số cổ phiếu lưu hành', { ph: 'Số cổ phiếu', type: 'text' }) + f('sharePrice', 'Giá cổ phiếu hiện tại', { ph: 'Để trống nếu bỏ qua phần định giá', type: 'text' }))}
+    ${sec('analysis', 'Mỗi người đọc muốn biết điều gì', 'Quyết định nội dung của 2 báo cáo cuối', f('ownerGoals', 'Chủ doanh nghiệp', { area: 1, full: 1, ph: 'VD: Năm sau có đủ tiền trả nợ không? Chi phí nào đang ăn lợi nhuận?' }) + f('investorGoals', 'Nhà đầu tư', { area: 1, full: 1, ph: 'VD: ROE có bền vững không? Lợi nhuận có thành tiền không?' }) + f('notes', 'Ghi chú thêm', { area: 1, full: 1 }))}
+    <section class="fsec"><div class="fsec-h"><span class="fsec-i">${sico('run', 18)}</span><div><b>File mô tả công ty</b><small>Không bắt buộc · .docx .pdf .md .txt</small></div></div><div id="ctxdz"></div></section>
+    ${nav(`<button class="btn acc" data-go="1">Tiếp: Balance Sheet →</button>`)}`;
+  host.querySelectorAll('[data-c]').forEach((el) => { el.oninput = el.onchange = () => { A.company[el.dataset.c] = el.value; saveCompanySoon(); if (el.dataset.c === 'industry') drawSteps(); }; });
   ctxDrop($('#ctxdz')); bindNav();
 }
-function saveCompanySoon() { clearTimeout(A.saveT); A.saveT = setTimeout(async () => { if (!A.runId && !A.company.name.trim()) return; try { await jsend(`/api/runs/${await ensureRun()}/company`, 'PUT', { company: { ...A.company, contextFileName: A.ctxFile ? A.ctxFile.name : '' } }); } catch {} }, 700); }
+function saveCompanySoon() { clearTimeout(A.saveT); A.saveT = setTimeout(async () => { if (!A.runId && !A.company.industry.trim()) return; try { await jsend(`/api/runs/${await ensureRun()}/company`, 'PUT', { company: { ...A.company, contextFileName: A.ctxFile ? A.ctxFile.name : '' } }); } catch {} }, 700); }
 function ctxDrop(host) {
   const draw = () => {
-    if (A.ctxFile) { host.innerHTML = `<div class="fcard"><div class="fc-ico"><span class="ext">${esc((A.ctxFile.name.split('.').pop() || '').toUpperCase())}</span></div><div class="fc-main"><b>${esc(A.ctxFile.name)}</b><span>${fsize(A.ctxFile.size)} · ${fmt(A.ctxFile.chars)} ký tự · ~${fmt(A.ctxFile.tokens)} token${A.ctxFile.truncated ? ' · đã cắt bớt' : ''}</span><div class="fc-prev">${esc(A.ctxFile.preview || '')}</div></div><button class="icon-btn sm" data-rm aria-label="Gỡ file">✕</button></div>`; host.querySelector('[data-rm]').onclick = async () => { try { await fetch(`/api/runs/${A.runId}/files/context`, { method: 'DELETE' }); } catch {} A.ctxFile = null; saveCompanySoon(); draw(); }; return; }
+    if (A.ctxFile) { host.innerHTML = `<div class="fcard"><div class="fc-ico"><span class="ext">${esc((A.ctxFile.name.split('.').pop() || '').toUpperCase())}</span></div><div class="fc-main"><b>${esc(A.ctxFile.name)}</b><span>${fsize(A.ctxFile.size)} · ${fmt(A.ctxFile.chars)} chars · ~${fmt(A.ctxFile.tokens)} token${A.ctxFile.truncated ? ' · truncated' : ''}</span><div class="fc-prev">${esc(A.ctxFile.preview || '')}</div></div><button class="icon-btn sm" data-rm aria-label="Gỡ file">✕</button></div>`; host.querySelector('[data-rm]').onclick = async () => { try { await fetch(`/api/runs/${A.runId}/files/context`, { method: 'DELETE' }); } catch {} A.ctxFile = null; saveCompanySoon(); draw(); }; return; }
     host.innerHTML = `<div class="drop" tabindex="0" role="button"><b>Thả file mô tả công ty vào đây</b><span>hoặc bấm để chọn</span></div><input type="file" hidden accept=".docx,.pdf,.md,.txt">`;
     const d = host.querySelector('.drop'), inp = host.querySelector('input');
     const go = async (f) => { const fd = new FormData(); fd.append('file', f, f.name); host.innerHTML = `<div class="fcard busy"><div class="fc-ico"><span class="spin"></span></div><div class="fc-main"><b>${esc(f.name)}</b><span>Đang đọc file…</span></div></div>`; try { const r = await fetch(`/api/runs/${await ensureRun()}/files/context`, { method: 'POST', body: fd }); const j = await r.json(); if (!r.ok) throw new Error(j.error); A.ctxFile = j; saveCompanySoon(); } catch (e) { toast('Lỗi: ' + e.message); } draw(); };
@@ -84,7 +78,7 @@ function ctxDrop(host) {
 // ---------- 2–4. Một báo cáo ----------
 function drawStatement(host, kind) {
   const F = A.fs[kind]; const i = KINDS.indexOf(kind) + 2;
-  const head = `<div class="card"><h2>${i} · ${KNAME[kind]} <small style="font-weight:500;color:var(--mut)">— ${KSUB[kind]}</small></h2>`;
+  const head = `<div class="pg-head"><span class="pg-step">Bước ${i}/5</span><h2>${KNAME[kind]}</h2><p>${KSUB[kind]} — tải file, kiểm tra và sửa dữ liệu ngay tại đây.</p></div><div class="card fcard-wrap">`;
   const next = A.step < 4 ? `<button class="btn acc" data-go="${A.step + 1}" ${F && F.st && !F.picking ? '' : 'disabled'}>Tiếp: ${WSTEPS[A.step + 1].name} →</button>` : '';
   if (!F || (!F.st && !F.picking)) {
     host.innerHTML = head + `<p class="sub">Tải file Excel (.xlsx, .xls) hoặc .csv chứa ${KNAME[kind]}. Nếu file có nhiều sheet hoặc nhiều bảng, bạn sẽ được hỏi dùng <b>đúng 1</b> bảng.</p><div id="dz"></div>${F && F.err ? `<div class="err-box" style="margin-top:10px">${esc(F.err)}</div>` : ''}${nav(next)}</div>`;
@@ -141,7 +135,7 @@ async function refreshAllIssues() {
 function drawGrid(kind) {
   const F = A.fs[kind], st = F.st, host = $('#body'); if (!host) return;
   const cand = F.candidates.length > 1;
-  host.innerHTML = `<div class="fcard"><div class="fc-ico"><span class="ext">XLS</span></div><div class="fc-main"><b>${esc(F.file)}</b><span>Sheet “${esc(st.sheet)}” · vùng ${esc(st.ref)} · ${st.rows.length} dòng × ${st.periods.length} kỳ${st.edited ? ' · <b style="color:var(--acct)">đã sửa tay</b>' : ''}${st.source ? ' · nguồn: ' + esc(st.source) : ''}</span></div>${cand ? '<button class="btn ghost sm" data-pickagain>Đổi bảng</button>' : ''}<button class="icon-btn sm" data-rm title="Gỡ file" aria-label="Gỡ file">✕</button></div>
+  host.innerHTML = `<div class="fcard"><div class="fc-ico"><span class="ext">XLS</span></div><div class="fc-main"><b>${esc(F.file)}</b><span>Sheet “${esc(st.sheet)}” · vùng ${esc(st.ref)} · ${st.rows.length} dòng × ${st.periods.length} kỳ${st.edited ? ' · <b style="color:var(--acct)">edited</b>' : ''}${st.source ? ' · nguồn: ' + esc(st.source) : ''}</span></div>${cand ? '<button class="btn ghost sm" data-pickagain>Đổi bảng</button>' : ''}<button class="icon-btn sm" data-rm title="Gỡ file" aria-label="Gỡ file">✕</button></div>
     ${(st.notes || []).length ? `<div class="sub" style="margin:8px 0 0">ℹ ${esc(st.notes.join(' '))}</div>` : ''}
     <div id="sum" class="fs-sum"></div><div id="issues" class="issues"></div>
     <div class="fs-tools"><label class="fs-unit"><span>Đơn vị</span><input id="unit" value="${esc(st.unit)}" placeholder="triệu VNĐ"></label><button class="btn ghost sm" id="addrow">＋ Thêm dòng</button><button class="btn ghost sm" id="save">Kiểm tra lại</button><span class="sub" id="saved" style="margin:0"></span></div>
@@ -201,10 +195,10 @@ function paintIssues(kind) {
 // ---------- 5. Chạy ----------
 function drawRun(host) {
   const miss = missing();
-  const st = A.step; const row = (k) => { const F = A.fs[k]; const e = F && F.issues ? F.issues.filter((i) => i.sev === 'error').length : 0, w = F && F.issues ? F.issues.filter((i) => i.sev === 'warn').length : 0; return `<tr><td><b>${KNAME[k]}</b></td><td>${F && F.st ? esc(F.file) + ' · ' + esc(F.st.sheet) : '<span style="color:var(--err)">chưa nạp</span>'}</td><td>${F && F.st ? F.st.periods.length + ' kỳ · ' + F.st.rows.length + ' dòng' : '—'}</td><td>${F && F.st ? `<span class="chip ${e ? 'e' : 'o'}">${e} lỗi</span> <span class="chip ${w ? 'w' : 'o'}">${w} cảnh báo</span>` : '—'}</td></tr>`; };
+  const st = A.step; const row = (k) => { const F = A.fs[k]; const e = F && F.issues ? F.issues.filter((i) => i.sev === 'error').length : 0, w = F && F.issues ? F.issues.filter((i) => i.sev === 'warn').length : 0; return `<tr><td><b>${KNAME[k]}</b></td><td>${F && F.st ? esc(F.file) + ' · ' + esc(F.st.sheet) : '<span style="color:var(--err)">chưa nạp</span>'}</td><td>${F && F.st ? F.st.periods.length + ' kỳ · ' + F.st.rows.length + ' rows' : '—'}</td><td>${F && F.st ? `<span class="chip ${e ? 'e' : 'o'}">${e} lỗi</span> <span class="chip ${w ? 'w' : 'o'}">${w} cảnh báo</span>` : '—'}</td></tr>`; };
   const labels = ['Thông tin công ty', 'Balance Sheet', 'Cash Flow', 'P&L', 'Báo cáo Chủ doanh nghiệp', 'Báo cáo Nhà đầu tư'];
-  host.innerHTML = `<div class="card"><h2>5 · Chạy workflow</h2><p class="sub">Luồng: <b>Thông tin công ty → Balance Sheet → Cash Flow → P&amp;L</b>, sau đó bạn chọn tạo báo cáo cho <b>Chủ doanh nghiệp</b> hoặc <b>Nhà đầu tư</b> (xong có thể tạo tiếp báo cáo còn lại).</p>
-    <div class="sec"><b>Công ty:</b> ${esc(A.company.name || '— chưa nhập —')}${A.company.ticker ? ' (' + esc(A.company.ticker) + ')' : ''}</div>
+  host.innerHTML = `<div class="pg-head"><span class="pg-step">Bước 5/5</span><h2>Kiểm tra &amp; chạy</h2><p>Xem lại 3 báo cáo, chọn model rồi bắt đầu chạy workflow.</p></div><div class="card"><p class="sub">Luồng: <b>Thông tin công ty → Balance Sheet → Cash Flow → P&amp;L</b>, sau đó bạn chọn tạo báo cáo cho <b>Chủ doanh nghiệp</b> hoặc <b>Nhà đầu tư</b> (xong có thể tạo tiếp báo cáo còn lại).</p>
+    <div class="sec"><b>Ngành nghề:</b> ${esc(A.company.industry || '— chưa nhập —')}</div>
     <div style="overflow:auto;margin-top:10px"><table class="tbl"><tr><th>Báo cáo</th><th>File / bảng</th><th>Quy mô</th><th>Kiểm tra</th></tr>${KINDS.map(row).join('')}</table></div>
     ${A.totals.errors ? `<div class="err-box" style="margin-top:10px">⚠ Còn <b>${A.totals.errors}</b> lỗi dữ liệu. Bạn vẫn chạy được, nhưng chỉ số liên quan sẽ bị gắn nhãn [Dữ liệu chưa chắc chắn]. Nên quay lại bước tương ứng và sửa trực tiếp trong lưới.</div>` : ''}
     ${miss.length ? `<div class="err-box" style="margin-top:10px"><b>Còn thiếu:</b><ul style="margin:6px 0 0">${miss.map((m) => `<li>${esc(m)}</li>`).join('')}</ul></div>` : ''}

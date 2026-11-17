@@ -4,7 +4,7 @@ const LOGO_SVG = '<svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><circl
 function navHTML(active) {
   return `<header class="lp-nav"><a class="lp-logo" href="#home" aria-label="FinLens">${LOGO_SVG}<span>Fin<b>Lens</b></span></a>
     <nav>${NAV_ITEMS.map(([v, t]) => `<a href="#${v}" data-v="${v}" class="${v === active ? 'on' : ''}">${esc(t)}</a>`).join('')}</nav>
-    <a class="lp-quote" href="#analysis">+ New Analysis</a></header>`;
+    <div class="lp-right"><button type="button" class="lp-theme" onclick="toggleTheme()" title="Light / dark mode" aria-label="Toggle light or dark mode"><span class="t-sun">${sico('sun', 18)}</span><span class="t-moon">${sico('moon', 18)}</span></button><a class="lp-quote" href="#analysis">+ New Analysis</a></div></header>`;
 }
 const ICO = {
   bs: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>',
@@ -18,16 +18,16 @@ function homeHero() {
   return `<section class="lp">
     ${navHTML('home')}
     <div class="lp-stage">
-      <div class="lp-pill"><i></i>${first ? 'Chào ' + esc(first) + ' · ' : ''}Financial Statement Analyzer</div>
-      <h2>Đọc <em>Báo cáo Tài chính</em><br>trong vài phút, không phải vài ngày</h2>
-      <p>Nạp Balance Sheet, Cash Flow và P&amp;L. Công thức tính bằng code, dữ liệu sai được cảnh báo ngay — rồi xuất báo cáo PDF / PowerPoint cho Chủ doanh nghiệp hoặc Nhà đầu tư.</p>
-      <div class="lp-cta"><a class="p" href="#analysis">Bắt đầu phân tích →</a><a class="g" href="#run">Xem kết quả gần nhất</a></div>
+      <div class="lp-pill"><i></i>${first ? 'Welcome back, ' + esc(first) + ' · ' : ''}Financial Statement Analyzer</div>
+      <h2>Read <em>Financial Statements</em><br>in minutes, not days</h2>
+      <p>Upload your Balance Sheet, Cash Flow and P&amp;L. Every ratio is computed by code, bad data is flagged instantly — then export a PDF or PowerPoint report for the business owner or the investor.</p>
+      <div class="lp-cta"><a class="p" href="#analysis">Start analysis →</a><a class="g" href="#run">View latest results</a></div>
       <div class="lp-globe"><canvas id="globe" aria-hidden="true"></canvas></div>
-      <div class="lp-card a"><div class="ic">${ICO.bs}</div><b>Balance Sheet</b><span>Cơ cấu, thanh khoản, đòn bẩy, chất lượng tài sản.</span></div>
-      <div class="lp-card b"><div class="ic">${ICO.cf}</div><b>Cash Flow</b><span>CFO, CFI, CFF, FCF và chất lượng lợi nhuận.</span></div>
-      <div class="lp-card c"><div class="ic">${ICO.pnl}</div><b>P&amp;L</b><span>Tăng trưởng, biên lợi nhuận, ROE theo DuPont.</span></div>
-      <div class="lp-card d"><div class="ic">${ICO.rep}</div><b>2 báo cáo</b><span>Một cho Chủ doanh nghiệp, một cho Nhà đầu tư.</span></div>
-      <div class="lp-bar"><div><b>3</b><small>Báo cáo tài chính</small></div><div><b>45+</b><small>Chỉ số tự tính</small></div><div><b>2</b><small>Đối tượng đọc</small></div><div><b>PDF · PPTX</b><small>Định dạng xuất</small></div></div>
+      <div class="lp-card a"><div class="ic">${ICO.bs}</div><b>Balance Sheet</b><span>Structure, liquidity, leverage and asset quality.</span></div>
+      <div class="lp-card b"><div class="ic">${ICO.cf}</div><b>Cash Flow</b><span>CFO, CFI, CFF, free cash flow and earnings quality.</span></div>
+      <div class="lp-card c"><div class="ic">${ICO.pnl}</div><b>P&amp;L</b><span>Growth, margins and ROE through DuPont.</span></div>
+      <div class="lp-card d"><div class="ic">${ICO.rep}</div><b>Two reports</b><span>One for the business owner, one for the investor.</span></div>
+      <div class="lp-bar"><div><b>3</b><small>Financial statements</small></div><div><b>45+</b><small>Ratios computed</small></div><div><b>2</b><small>Report audiences</small></div></div>
     </div></section>`;
 }
 window.__lpSlider = function () { window.__startGlobe && window.__startGlobe(document.getElementById('globe')); };

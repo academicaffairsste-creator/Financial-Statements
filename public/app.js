@@ -288,7 +288,7 @@ async function refreshSkills() { try { window.SK = await jget('/api/skills/statu
 // ---- Router ----
 async function route() {
   stopPoll(); window.onresize = null; window.ondragover = null; window.ondrop = null; closeModal();
-  const [v, arg] = (location.hash.slice(1) || 'home').split('/'); { const p = document.querySelector('.lp-nav .nav-pill'); window.__navPrev = p ? p.getBoundingClientRect() : null; } document.documentElement.classList.toggle('is-home', v === 'home'); { const g = document.getElementById('gnav'); if (g) g.innerHTML = v === 'home' ? '' : navHTML(v === 'new' ? 'analysis' : v); }
+  const [v, arg] = (location.hash.slice(1) || 'home').split('/'); { const p = document.querySelector('.lp-nav .nav-pill'); window.__navPrev = p ? p.getBoundingClientRect() : null; } document.documentElement.classList.toggle('is-home', v === 'home'); renderSide(v === 'new' ? 'analysis' : v);
   await refreshSkills();
   try {
     if (v === 'home') await vHome(arg);
