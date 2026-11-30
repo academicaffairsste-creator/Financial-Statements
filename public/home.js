@@ -1,6 +1,6 @@
 /* Trang chủ: Workflow các chặng (node graph + hiệu ứng truyền dữ liệu) */
-const NS_ICON = { pending: '○', running: '', done: '✓', error: '!' };
-const ST_TEXT = { pending: 'Waiting', running: 'Processing…', done: 'Done', error: 'Error' };
+const NS_ICON = { pending: '○', running: '', review: '◐', done: '✓', error: '!' };
+const ST_TEXT = { pending: 'Waiting', running: 'Processing…', review: 'Review & confirm', done: 'Confirmed', error: 'Error' };
 
 function closeModal() { document.querySelectorAll('.modal-bg').forEach((m) => m.remove()); document.onkeydown = null; }
 
@@ -26,7 +26,7 @@ function showError(r, i) {
   document.onkeydown = (e) => { if (e.key === 'Escape') close(); };
   bg.querySelector('[data-copy]').onclick = () => { navigator.clipboard?.writeText([s.error, d.stderr, d.stdout].filter(Boolean).join('\n\n')); toast('Đã sao chép'); };
   bg.querySelector('[data-retry]').onclick = async () => {
-    try { await jsend(`/api/runs/${r.id}/stages/${i}/rerun`, 'POST', { model: bg.querySelector('[data-model]').value, only: false }); close(); location.hash = '#home/' + r.id; vHome(r.id); }
+    try { await jsend(`/api/runs/${r.id}/stages/${i}/rerun`, 'POST', { model: bg.querySelector('[data-model]').value }); close(); location.hash = '#home/' + r.id; vHome(r.id); }
     catch (e) { toast(e.message); }
   };
   bg.querySelector('.modal').focus?.();
@@ -35,7 +35,7 @@ function showError(r, i) {
 const fmtDT = (t) => { const d = new Date(t); if (isNaN(d)) return ''; const p = (n) => String(n).padStart(2, '0'); return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 
 // Các nút trong sơ đồ: 0 đầu vào · 1–4 = Company, BS, CF, P&L · 5–6 = 2 nhánh báo cáo (Chủ doanh nghiệp / Nhà đầu tư)
-const AUD_INFO = { owner: { idx: 4, name: 'Business Owner', desc: 'Liquidity, cash flow, working capital and management actions.' }, investor: { idx: 5, name: 'Investor', desc: 'Return on capital (DuPont), earnings quality, capital structure and risks.' } };
+const AUD_INFO = { owner: { idx: 5, name: 'Business Owner', desc: 'Liquidity, cash flow, working capital and management actions.' }, investor: { idx: 6, name: 'Investor', desc: 'Return on capital (DuPont), earnings quality, capital structure and risks.' } };
 const statusPillEn = (s) => ({ done: '<span class="pill ok">Done</span>', running: '<span class="pill run"><span class="spin"></span> Running</span>', error: '<span class="pill err">Error</span>', pending: '<span class="pill mut">Waiting</span>', partial: '<span class="pill mut">Partial</span>', waiting: '<span class="pill warn">⏸ Choose audience</span>', draft: '<span class="pill mut">Draft</span>' }[s] || '');
 const askedKey = (r) => 'fsa-asked-' + r.id;
 
@@ -46,10 +46,10 @@ function openAudienceModal(r, opt = {}) {
     const bg = document.createElement('div'); bg.className = 'modal-bg';
   const left = ['owner', 'investor'].filter((a) => !doneA(a));
   const title = left.length === 2 ? 'Who is the report for?' : left.length === 1 ? `Create the ${AUD_INFO[left[0]].name} report next?` : 'Regenerate a report';
-  const sub = left.length === 2 ? 'Balance Sheet, Cash Flow and P&L are analysed. Pick the audience and format — you can create the other report afterwards.' : left.length === 1 ? 'The first report is ready. You can create the other one from the same analysis.' : 'Both reports exist. Pick one to regenerate.';
+  const sub = left.length === 2 ? 'All five stages are reviewed and confirmed. Pick the audience — you can create the other report afterwards.' : left.length === 1 ? 'The first report is ready. You can create the other one from the same analysis.' : 'Both reports exist. Pick one to regenerate.';
   const body = () => `<p class="sub" style="margin:0 0 12px">${sub}</p><div class="aud-grid">${['owner', 'investor'].map((a) => `<button type="button" class="aud ${sel === a ? 'on' : ''} ${doneA(a) ? 'done' : ''}" data-a="${a}"><b>${AUD_INFO[a].name}</b><span>${AUD_INFO[a].desc}</span><div class="st">${doneA(a) ? '<span class="pill ok">✓ Created</span>' : (reps[a] && reps[a].status === 'error') ? '<span class="pill err">Last attempt failed</span>' : '<span class="pill mut">Not created</span>'}</div></button>`).join('')}</div>
-    <p class="sub" style="margin:12px 0 0">Next, you will choose a <b>template</b> and <b>PDF / PowerPoint</b> in the preview screen before exporting.</p>`;
-  bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true" style="max-width:680px"><div class="modal-h"><div><span class="pill warn">Choose audience</span><h3>${title}</h3></div><button class="icon-btn" data-x aria-label="Đóng">✕</button></div><div class="modal-b" id="ab">${body()}</div><div class="modal-f"><select data-model style="width:auto">${modelOptions((r.stages[4] || {}).model || 'sonnet')}</select><button class="btn ghost sm" data-x>Later</button><button class="btn acc sm" data-ok>Create report</button></div></div>`;
+    <p class="sub" style="margin:12px 0 0">Next, you will preview 2–4 pages and choose <b>PDF / PowerPoint</b> before exporting.</p>`;
+  bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true" style="max-width:680px"><div class="modal-h"><div><span class="pill warn">Choose audience</span><h3>${title}</h3></div><button class="icon-btn" data-x aria-label="Đóng">✕</button></div><div class="modal-b" id="ab">${body()}</div><div class="modal-f"><select data-model style="width:auto">${modelOptions((r.stages[5] || {}).model || 'sonnet')}</select><button class="btn ghost sm" data-x>Later</button><button class="btn acc sm" data-ok>Create report</button></div></div>`;
   document.body.appendChild(bg);
   const bind = () => { bg.querySelectorAll('.aud').forEach((b) => (b.onclick = () => { sel = b.dataset.a; $('#ab', bg).innerHTML = body(); bind(); }));  };
   bind();
@@ -63,34 +63,31 @@ function openAudienceModal(r, opt = {}) {
 }
 window.openAudienceModal = openAudienceModal;
 
-// ---------- Xem trước 2–4 trang, chọn mẫu, xuất PDF / PowerPoint ----------
-let RTPL = null;
+// ---------- Xem trước 2–4 trang (mẫu 1 — Navy & Mint), xuất PDF / PowerPoint ----------
 async function openReviewModal(r, aud, opt = {}) {
-  closeModal(); if (!RTPL) { try { RTPL = await jget('/api/report-templates'); } catch { RTPL = []; } }
+  closeModal();
   const idx = AUD_INFO[aud].idx, st = r.stages[idx], rp = (r.reports || {})[aud] || {};
-  let theme = rp.theme || (RTPL[0] && RTPL[0].id) || 'navy', pages = 4; const fm = { pdf: (rp.formats || ['pdf', 'pptx']).includes('pdf'), pptx: (rp.formats || ['pdf', 'pptx']).includes('pptx') };
+  let pages = 4; const fm = { pdf: (rp.formats || ['pdf', 'pptx']).includes('pdf'), pptx: (rp.formats || ['pdf', 'pptx']).includes('pptx') };
   const sid = st.id; const dl = (f) => `/api/runs/${r.id}/stages/${sid}/${encodeURIComponent(f)}`;
   const bg = document.createElement('div'); bg.className = 'modal-bg';
   bg.innerHTML = `<div class="modal rvw" role="dialog" aria-modal="true"><div class="modal-h"><div><span class="pill warn">Review &amp; export</span><h3>${esc(AUD_INFO[aud].name)} report</h3></div><button class="icon-btn" data-x aria-label="Close">✕</button></div>
-    <div class="rvw-b"><aside class="rvw-side"><b class="rvw-t">1 · Template</b><div id="rv-tpl"></div><b class="rvw-t">2 · Preview pages</b><div class="rvw-pg" id="rv-pg"></div><b class="rvw-t">3 · Format</b>
+    <div class="rvw-b"><aside class="rvw-side"><b class="rvw-t">1 · Preview pages</b><div class="rvw-pg" id="rv-pg"></div><b class="rvw-t">2 · Format</b>
       <div class="fmt-row" style="margin:6px 0 0"><label><input type="checkbox" data-f="pdf"> PDF</label><label><input type="checkbox" data-f="pptx"> PowerPoint</label></div><div id="rv-out" class="rvw-out"></div></aside>
       <section class="rvw-main"><div class="rvw-bar"><span id="rv-cap"></span><a class="btn ghost sm" id="rv-newtab" target="_blank" style="text-decoration:none">Open full preview ↗</a></div><iframe id="rv-frame" title="Report preview"></iframe></section></div>
     <div class="modal-f"><button class="btn ghost sm" data-x>Close</button><button class="btn acc" id="rv-export">⬇ Export report</button></div></div>`;
   document.body.appendChild(bg);
   const frame = $('#rv-frame', bg), out = $('#rv-out', bg);
-  const url = () => `/api/runs/${r.id}/report/${aud}/preview?theme=${theme}&pages=${pages}&t=${Date.now()}`;
-  const drawTpl = () => {
-    $('#rv-tpl', bg).innerHTML = RTPL.map((t) => `<button type="button" class="tpl ${t.id === theme ? 'on' : ''}" data-id="${t.id}" role="radio" aria-checked="${t.id === theme}">
-      <span class="tpl-img">${t.hasImage ? `<img src="/api/report-templates/${t.id}/image" alt="" loading="lazy">` : ''}<i class="tpl-sw">${t.colors.map((c) => `<s style="background:${c}"></s>`).join('')}</i></span>
-      <span class="tpl-tx"><b>${esc(t.name)}</b><small>${esc(t.desc)}</small></span></button>`).join('');
-    $('#rv-tpl', bg).querySelectorAll('.tpl').forEach((b) => (b.onclick = () => { theme = b.dataset.id; drawTpl(); load(); }));
-    $('#rv-pg', bg).innerHTML = [2, 3, 4].map((n) => `<button type="button" class="${n === pages ? 'on' : ''}" data-n="${n}">${n} pages</button>`).join('');
-    $('#rv-pg', bg).querySelectorAll('button').forEach((b) => (b.onclick = () => { pages = +b.dataset.n; drawTpl(); load(); }));
+  const load = () => {
+    frame.classList.add('loading'); frame.src = `/api/runs/${r.id}/report/${aud}/preview?pages=${pages}&t=${Date.now()}`;
+    $('#rv-newtab', bg).href = `/api/runs/${r.id}/report/${aud}/preview?pages=4`; $('#rv-cap', bg).textContent = `Navy & Mint template · first ${pages} pages`;
   };
-  const load = () => { frame.classList.add('loading'); frame.src = url(); $('#rv-newtab', bg).href = `/api/runs/${r.id}/report/${aud}/preview?theme=${theme}&pages=4`; const t = RTPL.find((x) => x.id === theme); $('#rv-cap', bg).textContent = `${t ? t.name : theme} · first ${pages} pages`; };
+  const drawPages = () => {
+    $('#rv-pg', bg).innerHTML = [2, 3, 4].map((n) => `<button type="button" class="${n === pages ? 'on' : ''}" data-n="${n}">${n} pages</button>`).join('');
+    $('#rv-pg', bg).querySelectorAll('button').forEach((b) => (b.onclick = () => { pages = +b.dataset.n; drawPages(); load(); }));
+  };
   frame.onload = () => frame.classList.remove('loading');
   bg.querySelectorAll('[data-f]').forEach((c) => { c.checked = fm[c.dataset.f]; c.onchange = () => (fm[c.dataset.f] = c.checked); });
-  const files = () => (rp.exported || (r.reports || {})[aud]?.status === 'done') ? ((r.reports || {})[aud].files || []).filter((f) => /\.(pdf|pptx|html)$/i.test(f) && !f.includes('/')) : [];
+  const files = () => (r.reports || {})[aud]?.status === 'done' ? ((r.reports || {})[aud].files || []).filter((f) => /\.(pdf|pptx|html)$/i.test(f) && !f.includes('/')) : [];
   const showFiles = (list) => { out.innerHTML = list.length ? `<b class="rvw-t">Exported files</b>` + list.map((f) => `<a class="zip" href="${dl(f)}?download=1">⬇ ${esc(f)}</a>` + (/\.pdf$/i.test(f) ? ` <a class="zip" href="${dl(f)}?inline=1" target="_blank">👁</a>` : '')).join('') : ''; };
   showFiles(files());
   const close = () => closeModal(); bg.onclick = (e) => { if (e.target === bg) close(); }; bg.querySelectorAll('[data-x]').forEach((b) => (b.onclick = close)); document.onkeydown = (e) => { if (e.key === 'Escape') close(); };
@@ -98,15 +95,74 @@ async function openReviewModal(r, aud, opt = {}) {
     const formats = Object.keys(fm).filter((k) => fm[k]); if (!formats.length) return toast('Choose at least one format');
     const btn = $('#rv-export', bg); btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Exporting…';
     try {
-      const j = await jsend(`/api/runs/${r.id}/report/${aud}/export`, 'POST', { theme, formats });
+      const j = await jsend(`/api/runs/${r.id}/report/${aud}/export`, 'POST', { formats });
       showFiles(j.files.filter((f) => /\.(pdf|pptx|html)$/i.test(f))); if (j.errors && j.errors.length) toast(j.errors.join(' · ')); else toast('✓ Exported');
       window.refreshActivity && window.refreshActivity(); opt.refresh && opt.refresh();
     } catch (e) { toast(e.message); }
     btn.disabled = false; btn.textContent = '⬇ Export report';
   };
-  drawTpl(); load();
+  drawPages(); load();
 }
 window.openReviewModal = openReviewModal;
+
+// ---------- Review từng chặng: xem kết quả → "Chốt" → chặng kế tiếp mới chạy ----------
+const RK = { good: 'Good', stable: 'Stable', watch: 'Watch', bad: 'Weak', na: 'n/a' };
+const fv = (v, f) => (v == null ? '—' : f === 'pct' ? (v * 100).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%' : f === 'x' ? v.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + 'x' : f === 'days' ? Math.round(v).toLocaleString('vi-VN') + ' d' : Math.abs(v) >= 100 ? Math.round(v).toLocaleString('vi-VN') : v.toLocaleString('vi-VN', { maximumFractionDigits: 2 }));
+const NEXT_TXT = ['Confirm all three statements to start Company Profile.', null, null, 'Confirm to start the Analysis stage (combines the three statements).', 'Confirm to choose the Owner / Investor report.'];
+
+function ratingTables(tb) {
+  return `<div class="rt-sum">${tb.tables.map((t) => `<span class="rt-pill rk ${t.overall}"><b>${esc(t.title.replace(/^Bảng \d — /, ''))}</b> ${esc(RK[t.overall] || '')}</span>`).join('')}<small>Period ${esc(tb.periodLast)} vs ${esc(tb.periodPrev || '—')} · rated by code</small></div>` +
+    tb.tables.map((t) => { const s = t.summary;
+      return `<div class="rt-card"><div class="rt-h"><div><b>${esc(t.title)}</b><small>${esc(t.sub)}</small></div><span class="rt-cnt"><i class="rk good">${s.good}</i><i class="rk stable">${s.stable}</i><i class="rk watch">${s.watch}</i><i class="rk bad">${s.bad}</i></span></div>
+        <div style="overflow:auto"><table class="tbl rt"><tr><th>Indicator</th><th>${esc(tb.periodPrev || 'Prev')}</th><th>${esc(tb.periodLast)}</th><th>Rating</th><th>Why</th></tr>
+        ${t.groups.map((g) => `<tr class="rt-g"><td colspan="5">${esc(g.group)}</td></tr>` + g.rows.map((r) => `<tr><td><span class="rt-code">${esc(r.code)}</span> ${esc(r.name)}</td><td>${esc(r.prev)}</td><td><b>${esc(r.last)}</b>${r.trend ? `<span class="rt-tr">${r.trend === 'up' ? '▲' : r.trend === 'down' ? '▼' : '■'}</span>` : ''}</td><td><span class="rk ${r.rating}">${esc(RK[r.rating])}</span></td><td class="rt-why">${esc(r.note)}</td></tr>`).join('')).join('')}</table></div></div>`; }).join('');
+}
+function readChecks(dc, mt) {
+  let h = '';
+  if (dc) {
+    const bad = (dc.issues || []).filter((i) => i.sev !== 'info');
+    h += `<div class="rv-box"><div class="rv-h"><b>Data check</b><span>${esc(dc.file || '')} · sheet “${esc(dc.sheet || '')}” · ${(dc.periods || []).length} periods · unit ${esc(dc.unit || '?')}${dc.edited ? ' · edited by you' : ''}</span>
+      <span>${dc.errors ? `<i class="pill err">${dc.errors} errors</i>` : '<i class="pill ok">0 errors</i>'} ${dc.warns ? `<i class="pill warn">${dc.warns} warnings</i>` : ''}</span></div>
+      ${bad.length ? `<ul class="rv-iss">${bad.slice(0, 6).map((i) => `<li class="${i.sev}">${esc(i.msg)}</li>`).join('')}${bad.length > 6 ? `<li>… and ${bad.length - 6} more</li>` : ''}</ul>` : '<p class="sub" style="margin:6px 0 0">All balance and cross-statement checks passed.</p>'}</div>`;
+  }
+  const rows = ((mt && mt.ratios) || []).filter((x) => x.available && x.last).slice(0, 8);
+  if (rows.length) h += `<div class="rv-box"><div class="rv-h"><b>Key indicators</b><span>computed by code</span></div><div style="overflow:auto"><table class="tbl rt"><tr><th>Indicator</th><th>${esc(rows[0].prev ? rows[0].prev.period : 'Prev')}</th><th>${esc(rows[0].last.period)}</th><th>Change</th></tr>
+    ${rows.map((x) => { const d = x.prev ? x.last.value - x.prev.value : null; const good = d == null || x.better === 'none' ? null : (x.better === 'down' ? d < 0 : d > 0);
+      return `<tr><td><span class="rt-code">${esc(x.code)}</span> ${esc(x.name)}</td><td>${x.prev ? fv(x.prev.value, x.fmt) : '—'}</td><td><b>${fv(x.last.value, x.fmt)}</b></td><td>${d == null ? '—' : `<span class="rt-tr ${good == null ? 'flat' : good ? 'up' : 'down'}">${d > 0 ? '▲' : d < 0 ? '▼' : '■'}</span>`}</td></tr>`; }).join('')}</table></div></div>`;
+  return h;
+}
+
+async function openStageReview(r, i, opt = {}) {
+  closeModal();
+  const s = r.stages[i], meta = META.stages[i] || {}, en = meta.en || s.name, base = `/api/runs/${r.id}/stages/${s.id}/`;
+  const confirmed = s.review === 'confirmed', last = i === META.flowEnd, kind = meta.kind;
+  const bg = document.createElement('div'); bg.className = 'modal-bg';
+  bg.innerHTML = `<div class="modal rv-st" role="dialog" aria-modal="true"><div class="modal-h"><div><span class="pill ${confirmed ? 'ok' : 'warn'}">${confirmed ? '✓ Confirmed' : 'Review'} · stage ${i + 1} of ${META.flowEnd + 1}</span><h3>${esc(en)}</h3></div><button class="icon-btn" data-x aria-label="Close">✕</button></div>
+    <div class="modal-b" id="rvb"><p class="sub"><span class="spin"></span> Loading…</p></div>
+    <div class="modal-f"><select data-model style="width:auto">${modelOptions(s.model)}</select><button class="btn ghost sm" data-redo>↻ Re-run</button><a class="btn ghost sm" href="#run/${r.id}" style="text-decoration:none" data-x>Full results ↗</a>
+      ${confirmed ? '<button class="btn ghost sm" data-x>Close</button>' : `<button class="btn acc" data-ok>${last ? 'Confirm &amp; choose report →' : 'Confirm &amp; continue →'}</button>`}</div></div>`;
+  document.body.appendChild(bg);
+  const close = () => closeModal(); bg.onclick = (e) => { if (e.target === bg) close(); }; bg.querySelectorAll('[data-x]').forEach((b) => (b.onclick = close)); document.onkeydown = (e) => { if (e.key === 'Escape') close(); };
+  const get = async (f, json) => { try { const t = await (await api(base + f)).text(); return json ? JSON.parse(t) : t; } catch { return null; } };
+  const readStage = ['bs', 'pnl', 'cf'].includes(kind);
+  const [txt, dc, mt, tb] = await Promise.all([get('result.md'), readStage ? get('data-checks.json', true) : null, readStage ? get('metrics.json', true) : null, kind === 'analysis' ? get('tables.json', true) : null]);
+  const body = $('#rvb', bg); if (!body) return;
+  body.innerHTML = `${NEXT_TXT[i] && !confirmed ? `<p class="sub rv-next">${esc(NEXT_TXT[i])}</p>` : ''}${tb ? ratingTables(tb) : ''}${readStage ? readChecks(dc, mt) : ''}
+    <div class="rv-box"><div class="rv-h"><b>${kind === 'analysis' ? 'Insights from the three tables' : 'Model analysis'}</b><span>${esc(s.usedModel || s.model || '')}</span></div><div class="rv-md md">${txt ? md(txt) : '<p class="sub">No result yet.</p>'}</div></div>`;
+  const ok = bg.querySelector('[data-ok]');
+  if (ok) ok.onclick = async () => {
+    ok.disabled = true; ok.innerHTML = '<span class="spin"></span> Confirming…';
+    try { await jsend(`/api/runs/${r.id}/stages/${i}/confirm`, 'POST', {}); close(); toast('✓ Confirmed — ' + en); window.refreshActivity && window.refreshActivity(); opt.refresh && opt.refresh(); }
+    catch (e) { ok.disabled = false; ok.innerHTML = last ? 'Confirm &amp; choose report →' : 'Confirm &amp; continue →'; toast(e.message); }
+  };
+  bg.querySelector('[data-redo]').onclick = async () => {
+    const later = r.stages.filter((q, k) => k > i && k <= META.flowEnd && q.status !== 'pending').length;
+    if (later && !confirm(`Re-running "${en}" resets ${later} later stage(s) — they must be run and confirmed again.\n\nOK = re-run · Cancel = keep`)) return;
+    try { await jsend(`/api/runs/${r.id}/stages/${i}/rerun`, 'POST', { model: bg.querySelector('[data-model]').value }); close(); window.refreshActivity && window.refreshActivity(); opt.refresh && opt.refresh(); }
+    catch (e) { toast(e.message); }
+  };
+}
+window.openStageReview = openStageReview;
 
 const HICO = {
   tok: '<svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16M8 15l3-4 3 3 5-7"/></svg>',
@@ -139,12 +195,15 @@ async function vHome(id) {
   $('#title').textContent = 'Home · Workflow';
   const runs = await jget('/api/runs');
   if (!id && runs.length) id = runs[0].id;
-  const ST = META.stages;   // 6 chặng
-  const TAGS = ['INPUT', 'STAGE 1', 'STAGE 2', 'STAGE 3', 'STAGE 4', 'REPORT A', 'REPORT B'];
-  const NK = ['in', 'company', 'bs', 'cf', 'pnl', 'owner', 'investor'];
-  const nodes = [{ k: 'in', name: 'Input Data' }, ...ST.slice(0, 4).map((s) => ({ k: s.id, name: s.en || s.name })), ...ST.slice(4).map((s) => ({ k: s.id, name: s.en || s.name, branch: true }))];
-  const EDGES = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [4, 6]];
-  const nodeHtml = (n, i) => `<div class="hn pending ${n.branch ? 'branch' : ''}" data-i="${i}" ${i > 0 ? 'tabindex="0" role="button"' : ''}><i class="port l"></i><i class="port r"></i>
+  const ST = META.stages;   // 7 chặng
+  const TAGS = ['INPUT', 'BRANCH 1', 'BRANCH 2', 'BRANCH 3', 'MERGE', 'ANALYSIS', 'OUTPUT A', 'OUTPUT B'];
+  const NK = ['in', 'bs', 'pnl', 'cf', 'company', 'analysis', 'owner', 'investor'];
+  const POS = [[1, 2], [2, 1], [2, 2], [2, 3], [3, 2], [4, 2], [5, 1], [5, 3]];   // [cột, hàng] trên lưới
+  const nodes = [{ k: 'in', name: 'Input Data' }, ...ST.map((s, k) => ({ k: s.id, name: s.en || s.name, branch: k >= 5 }))];
+  const EDGES = [[0, 1], [0, 2], [0, 3], [1, 4], [2, 4], [3, 4], [4, 5], [5, 6], [5, 7]];   // Input → 3 nhánh đọc → Company Profile → Analysis → 2 báo cáo
+  const flowStages = (r) => META.stages.slice(0, META.flowEnd + 1).map((_, k) => r?.stages?.[k]);
+  const confirmedAll = (r) => !!r && flowStages(r).every((q) => q && q.status === 'done' && q.review === 'confirmed');
+  const nodeHtml = (n, i) => `<div class="hn pending ${n.branch ? 'branch' : ''}" data-i="${i}" style="grid-column:${POS[i][0]};grid-row:${POS[i][1]}" ${i > 0 ? 'tabindex="0" role="button"' : ''}><i class="port l"></i><i class="port r"></i>
     <div class="hn-top"><span class="hn-i">${sico(NK[i], 16)}</span><span class="hn-t">${TAGS[i]}</span><span class="hn-ico"></span></div><b class="hn-n">${esc(n.name)}</b><div class="hn-s"></div><div class="hn-x"></div><button class="hn-err" hidden>Details</button></div>`;
   view.innerHTML = homeHero() + `
   <div class="card homebar">
@@ -159,14 +218,14 @@ async function vHome(id) {
   <div class="card hf">
     <div class="hf-head"><div><small>RUN WORKFLOW</small><h2>Financial Statement Pipeline</h2></div><div class="hf-imp" id="hstats"></div></div>
     <div class="hf-canvas" id="flow"><svg id="edges" aria-hidden="true"></svg>
-      <div class="hf-nodes" id="nodes">${nodes.slice(0, 5).map((n, i) => nodeHtml(n, i)).join('')}<div class="hf-branch">${nodes.slice(5).map((n, k) => nodeHtml(n, k + 5)).join('')}</div></div></div>
-    <div class="hf-legend"><span><i class="lg pending"></i>Waiting</span><span><i class="lg running"></i>Running</span><span><i class="lg done"></i>Done</span><span><i class="lg error"></i>Error</span></div>
+      <div class="hf-nodes" id="nodes">${nodes.map(nodeHtml).join('')}</div></div>
+    <div class="hf-legend"><span><i class="lg pending"></i>Waiting</span><span><i class="lg running"></i>Running</span><span><i class="lg review"></i>Review</span><span><i class="lg done"></i>Confirmed</span><span><i class="lg error"></i>Error</span></div>
   </div>
   <div class="card hf-table"><h2>Stage overview</h2><div style="overflow:auto"><table class="tbl" id="htbl"></table></div></div>`;
 
   const flow = $('#flow'), svg = $('#edges'), nodeEls = [...view.querySelectorAll('.hn')];
   let run = null, prev = {}, lastStates = [], lastSig = '';
-  const states = (r) => nodes.map((n, i) => (i === 0 ? (r ? 'done' : 'pending') : (r?.stages?.[i - 1]?.status || 'pending')));
+  const states = (r) => nodes.map((n, i) => { if (i === 0) return r ? 'done' : 'pending'; const q = r?.stages?.[i - 1]; if (!q) return 'pending'; return q.status === 'done' && i - 1 <= META.flowEnd && q.review !== 'confirmed' ? 'review' : q.status; });
   let edgeRaf = 0; const scheduleEdges = () => { if (!edgeRaf) edgeRaf = requestAnimationFrame(() => { edgeRaf = 0; drawEdges(); }); };
   const drawEdges = () => {
     svg.setAttribute('width', flow.scrollWidth); svg.setAttribute('height', flow.scrollHeight);
@@ -202,7 +261,7 @@ async function vHome(id) {
         const sec = st?.startedAt && s === 'running' ? ` · ${Math.floor((now - st.startedAt) / 1000)}s` : '';
         sline = (waiting && nodes[i].branch && s === 'pending') ? 'Click to create' : ST_TEXT[s] + sec;
         x = esc(st?.model || '—');
-        if (s === 'done') { x = `${esc(st.model)} · ${fmt(st.usage.input + st.usage.output + st.usage.cacheRead + st.usage.cacheCreate)} tok · ${dur(st.ms)}`; if (nodes[i].branch) x += ' · ' + ((r.reports?.[i === 5 ? 'owner' : 'investor']?.formats || []).join('+').toUpperCase()); }
+        if (s === 'done' || s === 'review') { x = `${esc(st.model)} · ${fmt(st.usage.input + st.usage.output + st.usage.cacheRead + st.usage.cacheCreate)} tok · ${dur(st.ms)}`; if (nodes[i].branch) x += ' · ' + ((r.reports?.[i === 6 ? 'owner' : 'investor']?.formats || []).join('+').toUpperCase()); }
         if (s === 'error') x = esc((st.error || '').slice(0, 50));
       }
       { const bad = i > 0 && window.SK && window.SK[i - 1] && !window.SK[i - 1].ok; el.classList.toggle('noskill', !!bad); if (bad && s !== 'running') { sline = '⚠ SKILL missing'; x = esc(window.SK[i - 1].reason); } }
@@ -210,10 +269,14 @@ async function vHome(id) {
       const eb = $('.hn-err', el); eb.hidden = s !== 'error'; eb.onclick = (e) => { e.stopPropagation(); showError(r, i - 1); };
       el.onclick = () => {
         if (!r || i === 0) return;
+        const refresh = () => window.__homeRefresh && window.__homeRefresh();
         if (s === 'error') showError(r, i - 1);
-        else if (nodes[i].branch && s !== 'running' && s !== 'done' && r.stages.slice(0, 4).every((q) => q.status === 'done')) openAudienceModal(r, { pick: i === 5 ? 'owner' : 'investor', refresh: () => window.__homeRefresh && window.__homeRefresh() });
-        else if (s === 'done' && nodes[i].branch) openReviewModal(r, i === 5 ? 'owner' : 'investor', { refresh: () => window.__homeRefresh && window.__homeRefresh() });
-        else if (s === 'done') location.hash = '#run/' + r.id;
+        else if (nodes[i].branch) {
+          const aud = i === 6 ? 'owner' : 'investor';
+          if (s === 'done') openReviewModal(r, aud, { refresh });
+          else if (s !== 'running' && confirmedAll(r)) openAudienceModal(r, { pick: aud, refresh });
+          else if (s !== 'running') toast('Review and confirm all five stages first.');
+        } else if (s === 'done' || s === 'review') openStageReview(r, i - 1, { refresh });
       };
       if (el.className.includes(' pop') || el.className.includes(' shake')) setTimeout(() => el.classList.remove('pop', 'shake'), 1400);
       prev[i] = s;
@@ -223,23 +286,30 @@ async function vHome(id) {
     const bar = $('#repbar'); const genA = (a) => !!r && r.stages?.[AUD_INFO[a].idx]?.status === 'done';
     const ready = ['owner', 'investor'].filter((a) => genA(a) && r.reports?.[a]?.status === 'ready'), both = genA('owner') && genA('investor');
     const refresh = () => window.__homeRefresh && window.__homeRefresh();
-    if (r && !r.running && ready.length) {
+    const pendRev = r ? flowStages(r).map((q, k) => (q && q.status === 'done' && q.review !== 'confirmed' ? k : -1)).filter((k) => k >= 0) : [];
+    if (pendRev.length) {
+      const k0 = pendRev[0], nm = (k) => META.stages[k].en || META.stages[k].name;
+      bar.innerHTML = `<div class="rep-banner ${bar.firstChild ? '' : 'rv'}"><div><b>${pendRev.length === 1 ? nm(k0) : pendRev.map(nm).join(' · ')} — ready for your review</b><div class="sub" style="margin:2px 0 0">Open each stage, check the result and press Confirm. The next stage starts only after you confirm.</div></div><button class="btn acc" id="pickrev">Review ${esc(nm(k0))} →</button></div>`;
+      $('#pickrev').onclick = () => openStageReview(r, k0, { refresh });
+      const key = 'fsa-sr-' + r.id + '-' + k0 + '-' + (r.stages[k0].endedAt || ''); let asked = false; try { asked = sessionStorage.getItem(key) === '1'; } catch {}
+      if (!asked) { try { sessionStorage.setItem(key, '1'); } catch {} if (!document.querySelector('.modal-bg')) openStageReview(r, k0, { refresh }); }
+    } else if (r && !r.running && ready.length) {
       const a = ready[0];
-      bar.innerHTML = `<div class="rep-banner ${bar.firstChild ? '' : 'rv'}"><div><b>✓ ${AUD_INFO[a].name} report is ready — review it and choose a template</b><div class="sub" style="margin:2px 0 0">Preview 2–4 pages, pick a template (Navy &amp; Mint · Noir &amp; Orange · Sunshine Yellow) and export PDF / PowerPoint.</div></div><button class="btn acc" id="pickaud">Review &amp; export</button></div>`;
+      bar.innerHTML = `<div class="rep-banner ${bar.firstChild ? '' : 'rv'}"><div><b>✓ ${AUD_INFO[a].name} report is ready — review it before exporting</b><div class="sub" style="margin:2px 0 0">Preview 2–4 pages (Navy &amp; Mint template) and export PDF / PowerPoint.</div></div><button class="btn acc" id="pickaud">Review &amp; export</button></div>`;
       $('#pickaud').onclick = () => openReviewModal(r, a, { refresh });
       const k = 'fsa-rv-' + r.id + a + (r.reports[a].endedAt || ''); let asked = false; try { asked = sessionStorage.getItem(k) === '1'; } catch {}
       if (!asked) { try { sessionStorage.setItem(k, '1'); } catch {} if (!document.querySelector('.modal-bg')) openReviewModal(r, a, { refresh }); }
     } else if (waiting && !both) {
       const done = ['owner', 'investor'].filter(genA), other = done.length ? (done[0] === 'owner' ? 'investor' : 'owner') : null;
-      bar.innerHTML = `<div class="rep-banner ${bar.firstChild ? '' : 'rv'}"><div><b>${done.length ? `✓ ${AUD_INFO[done[0]].name} report is ready. Create the ${AUD_INFO[other].name} report next?` : 'All three statements are analysed — who is the report for?'}</b><div class="sub" style="margin:2px 0 0">Choose Business Owner or Investor — then pick a template and format in the preview.</div></div><button class="btn acc" id="pickaud">${done.length ? 'Create next report' : 'Choose report audience'}</button></div>`;
+      bar.innerHTML = `<div class="rep-banner ${bar.firstChild ? '' : 'rv'}"><div><b>${done.length ? `✓ ${AUD_INFO[done[0]].name} report is ready. Create the ${AUD_INFO[other].name} report next?` : 'Analysis confirmed — who is the report for?'}</b><div class="sub" style="margin:2px 0 0">Choose Business Owner or Investor — then preview and pick a format.</div></div><button class="btn acc" id="pickaud">${done.length ? 'Create next report' : 'Choose report audience'}</button></div>`;
       $('#pickaud').onclick = () => openAudienceModal(r, { refresh });
       let asked = false; const k = askedKey(r) + ':' + done.length; try { asked = sessionStorage.getItem(k) === '1'; } catch {}
       if (!asked) { try { sessionStorage.setItem(k, '1'); } catch {} if (!document.querySelector('.modal-bg')) openAudienceModal(r, { refresh }); }
     } else bar.innerHTML = '';
     const t = r?.totals; setMeter(t);
     $('#hb-title').textContent = r ? (r.file || 'Unnamed run') : 'No runs yet';
-    $('#hb-sub').textContent = r ? [fmtDT(r.startedAt || r.createdAt), `${(r.stages || []).filter((x) => x.status === 'done').length}/${(r.stages || []).length || 6} stages done`].filter(Boolean).join(' · ') : 'Upload the three statements to begin.';
-    $('#hb-pill').innerHTML = r ? statusPillEn(r.running ? 'running' : r.status) : '';
+    $('#hb-sub').textContent = r ? [fmtDT(r.startedAt || r.createdAt), `${(r.stages || []).filter((x) => x.status === 'done').length}/${(r.stages || []).length || 7} stages done`].filter(Boolean).join(' · ') : 'Upload the three statements to begin.';
+    $('#hb-pill').innerHTML = r ? (!r.running && r.waitFor === 'review' ? '<span class="pill warn">⏸ Awaiting your review</span>' : statusPillEn(r.running ? 'running' : r.status)) : '';
     const pct = t?.contextWindow ? Math.min(100, (t.maxContext / t.contextWindow) * 100) : 0;
     const setH = (el, html) => { if (el.__h !== html) { el.__h = html; el.innerHTML = html; } };
     const chip = (ico, label, val, tip) => `<span class="hi" title="${esc(tip)}"><i>${ico}</i><span><small>${label}</small><b>${val}</b></span></span>`;
@@ -250,7 +320,7 @@ async function vHome(id) {
       chip(HICO.cost, 'COST', '$' + (t?.cost || 0).toFixed(3), `${dur(t?.ms)} model time`));
     setH($('#htbl'), `<tr><th>Stage</th><th>Model</th><th>Status</th><th>Input</th><th>Output</th><th>Context</th><th>Time</th></tr>` +
       ST.map((sg, i) => { const s = r?.stages?.[i]; const u = s?.usage; const ctx = u ? u.input + u.output + u.cacheRead + u.cacheCreate : 0;
-        return `<tr class="${s?.status === 'error' ? 'click' : ''}" data-err="${i}"><td><b>${i + 1}. ${esc(sg.en || sg.name)}</b>${i >= 4 ? ' <span class="pill mut">branch</span>' : ''}</td><td>${esc(s?.model || '—')}</td><td>${statusPillEn(s?.status || 'pending')}</td><td>${u ? fmt(u.input + u.cacheRead + u.cacheCreate) : '—'}</td><td>${u ? fmt(u.output) : '—'}</td><td>${u ? ((ctx / s.contextWindow) * 100).toFixed(1) + '%' : '—'}</td><td>${s?.ms ? dur(s.ms) : '—'}</td></tr>`; }).join(''));
+        return `<tr class="${s?.status === 'error' ? 'click' : ''}" data-err="${i}"><td><b>${i + 1}. ${esc(sg.en || sg.name)}</b>${i >= 5 ? ' <span class="pill mut">output</span>' : ''}</td><td>${esc(s?.model || '—')}</td><td>${s?.status === 'done' && i <= META.flowEnd && s.review !== 'confirmed' ? '<span class="pill warn">Review</span>' : statusPillEn(s?.status || 'pending')}</td><td>${u ? fmt(u.input + u.cacheRead + u.cacheCreate) : '—'}</td><td>${u ? fmt(u.output) : '—'}</td><td>${u ? ((ctx / s.contextWindow) * 100).toFixed(1) + '%' : '—'}</td><td>${s?.ms ? dur(s.ms) : '—'}</td></tr>`; }).join(''));
     view.querySelectorAll('#htbl tr[data-err].click').forEach((tr) => (tr.onclick = () => showError(r, +tr.dataset.err)));
   };
   revealHome(!!window.__prevView && window.__prevView !== 'home');

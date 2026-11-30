@@ -8,6 +8,6 @@ Một lượt model ĐỘC LẬP (chỉ đọc) chấm `result.md`. `[C]` = crit
 - AC3 [C] Mỗi phát hiện chính trích ít nhất một mã M# CÓ THẬT (nhóm Dòng tiền), nội dung khớp ý nghĩa của mã.
 - AC4 [C] Nêu rõ kết quả đối chiếu tiền cuối kỳ với Balance Sheet và phép CFO+CFI+CFF; lỗi còn lại được nêu và gắn nhãn [Dữ liệu chưa chắc chắn].
 - AC5 [C] Không bịa chỉ số "chưa tính được"; không nhận tương quan là nhân quả; không khuyến nghị mua/bán.
-- AC6 Có liên hệ với kết luận của chặng Balance Sheet (không lặp lại, không mâu thuẫn).
+- AC6 Nêu rõ điểm cần xem thêm ở Balance Sheet theo kết quả đối chiếu của code (không đoán số của báo cáo khác).
 - AC7 Có mục "Cần đối chiếu ở P&L" cụ thể (lợi nhuận có thành tiền? lãi vay?).
 <!-- AC-END -->

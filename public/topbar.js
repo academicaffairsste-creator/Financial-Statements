@@ -29,7 +29,7 @@
   const detail = (it) => {
     const s = it.stage;
     if (it.status === 'running') return `Đang chạy chặng ${s ? s.n + ' · ' + s.name : ''}${s && s.phase === 'evaluating' ? ' (đang kiểm chứng)' : ''}${s && s.attempt > 1 ? ' · lần ' + s.attempt : ''} — ${it.done}/${it.total} chặng xong`;
-    if (it.status === 'waiting') return 'Đã đọc xong 3 báo cáo — mở để chọn tạo báo cáo cho Chủ doanh nghiệp / Nhà đầu tư';
+    if (it.status === 'waiting') return (it.waitingFor && it.waitingFor[0] === 'Xem lại & chốt chặng') ? 'Có chặng đã chạy xong — mở Home để xem lại và chốt' : 'Đã chốt phần phân tích — mở để chọn tạo báo cáo cho Chủ doanh nghiệp / Nhà đầu tư';
     if (it.status === 'error') return `Lỗi ở chặng ${s ? s.n + ' · ' + s.name : ''}${it.error ? ': ' + it.error : ''}`;
     if (it.status === 'done') return `Hoàn thành ${it.done}/${it.total} chặng`;
     return `Đã xong chặng ${it.doneStages.join(', ')} (${it.done}/${it.total})`;
@@ -41,7 +41,7 @@
     waiting: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.01"/></svg>',
     partial: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>',
   };
-  const LABEL = { waiting: 'Chờ chọn đối tượng', running: 'Đang chạy', error: 'Lỗi', done: 'Hoàn thành', partial: 'Xong một phần' };
+  const LABEL = { waiting: 'Chờ bạn thao tác', running: 'Đang chạy', error: 'Lỗi', done: 'Hoàn thành', partial: 'Xong một phần' };
 
   function unseenList() { const seen = getSeen(); return data.items.filter((it) => it.status === 'waiting' || (it.status !== 'running' && seen[it.id] !== sig(it))); }
 
@@ -85,7 +85,7 @@
         const p = prev.get(it.id);
         if (p === 'running' && it.status === 'done' && window.toast) window.toast('✓ Flow hoàn thành: ' + nameOf(it));
         if (p === 'running' && it.status === 'error' && window.toast) window.toast('✗ Flow bị lỗi ở chặng ' + (it.stage ? it.stage.n : '?') + ': ' + nameOf(it));
-        if (p === 'running' && it.status === 'waiting' && window.toast) window.toast('⏸ Chọn đối tượng báo cáo cho: ' + nameOf(it));
+        if (p === 'running' && it.status === 'waiting' && window.toast) window.toast('⏸ ' + ((it.waitingFor && it.waitingFor[0]) || 'Chọn đối tượng báo cáo') + ': ' + nameOf(it));
         if (p === 'running' && it.status === 'partial' && window.toast) window.toast('✓ Đã chạy xong chặng: ' + nameOf(it));
       }
       prev = new Map(j.items.map((i) => [i.id, i.status])); data = j;

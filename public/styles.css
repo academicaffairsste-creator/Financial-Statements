@@ -61,17 +61,13 @@ nav a.on i{color:var(--acc2)}
 .f small{color:var(--mut);font-weight:400}
 input[type=text],textarea,select{width:100%;background:var(--card2);border:1px solid transparent;border-radius:12px;padding:10px 12px;outline:none;transition:.15s}
 textarea{resize:vertical;min-height:84px}
-input:focus,textarea:focus,select:focus,.tags:focus-within{border-color:var(--acc);background:var(--card)}
+input:focus,textarea:focus,select:focus{border-color:var(--acc);background:var(--card)}
 select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--mut) 50%),linear-gradient(135deg,var(--mut) 50%,transparent 50%);background-position:calc(100% - 17px) 50%,calc(100% - 12px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:30px}
 .drop{border:2px dashed var(--line);border-radius:18px;padding:22px;text-align:center;cursor:pointer;transition:.15s;background:var(--card2)}
 .drop:hover,.drop.over{border-color:var(--acc);background:var(--accsoft)}
 .drop b{display:block;font-size:15px}.drop span{color:var(--mut);font-size:12px}
 .pill{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;background:var(--accsoft);color:var(--acct);font-weight:700;font-size:11px}
 .pill.ok{background:rgba(34,160,107,.14);color:var(--ok)}.pill.err{background:rgba(214,64,47,.14);color:var(--err)}.pill.run{background:var(--ink);color:var(--shell)}.pill.mut{background:var(--card2);color:var(--mut)}
-.tags{display:flex;flex-wrap:wrap;gap:6px;background:var(--card2);border:1px solid transparent;border-radius:12px;padding:7px;position:relative;cursor:text}
-.tags .t{background:var(--acc);color:var(--on-acc);border-radius:8px;padding:3px 4px 3px 10px;font-size:12px;font-weight:600;display:flex;gap:6px;align-items:center}
-.tags .t button{border:0;background:rgba(29,23,18,.18);color:var(--on-acc);border-radius:50%;width:16px;height:16px;cursor:pointer;line-height:1;padding:0}
-.tags input{flex:1;min-width:120px;border:0!important;background:transparent!important;padding:4px 6px!important}
 .sug{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .sug button{border:1px dashed var(--line);background:transparent;border-radius:8px;padding:2px 9px;font-size:12px;cursor:pointer;color:var(--mut)}
 .sug button:hover{border-color:var(--acc);color:var(--acct)}
@@ -275,7 +271,6 @@ body{padding:20px}
 
 /* ===== Template Power BI picker ===== */
 .tplgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
-.tpl-sw{display:flex;gap:4px}.tpl-sw i{width:22px;height:14px;border-radius:5px;border:1px solid var(--line)}
 
 /* ===== Chạy từng chặng / tất cả + bảng cảnh báo thiếu thông tin ===== */
 .runbar{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;background:var(--card2);border-radius:18px;padding:14px 16px;margin-top:6px}

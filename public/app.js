@@ -68,7 +68,7 @@ async function vRun(id) {
     view.innerHTML = `
     <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
       <div><h2 style="margin:0">${esc(r.file || 'Lần chạy')}</h2><div class="sub" style="margin:4px 0 0">Run <code>${esc(r.id)}</code> · output/${esc(r.id)}/</div></div>
-      <div style="display:flex;gap:10px;align-items:center">${r.status === 'waiting' && !r.running ? '<button class="btn acc sm" id="pickaud">Chọn đối tượng báo cáo</button>' : ''}${statusPill(r.running ? 'running' : r.status)}</div></div>
+      <div style="display:flex;gap:10px;align-items:center">${r.status === 'waiting' && !r.running && r.waitFor === 'audience' ? '<button class="btn acc sm" id="pickaud">Chọn đối tượng báo cáo</button>' : ''}${r.waitFor === 'review' ? '<span class="pill warn">⏸ Chờ bạn xem lại &amp; chốt</span>' : ''}${r.waitFor === 'review' && !r.running ? '' : statusPill(r.running ? 'running' : r.status)}</div></div>
     <div class="grid4">
       <div class="stat"><div class="k">Tổng token</div><div class="v">${fmt(t.total)}</div><div class="s">in ${fmt(t.input)} · out ${fmt(t.output)} · cache ${fmt(t.cacheRead + t.cacheCreate)}</div></div>
       <div class="stat"><div class="k">Context Window (chặng lớn nhất)</div><div class="v">${pct.toFixed(1)}%</div><div class="ctxbar"><i style="width:${pct}%"></i></div><div class="s">${fmt(t.maxContext)} / ${fmt(t.contextWindow)} token</div></div>
@@ -115,7 +115,7 @@ function stageCard(r, s, i) {
   const open = openState[r.id + s.id] ?? (s.status === 'done' && i === r.stages.length - 1);
   return `<div class="card stg" data-sid="${s.id}">
     <div class="stg-h"><div class="l"><div class="step" style="padding:0;background:none"><div class="n">${i + 1}</div></div><div><b style="font-size:16px">${esc(s.name)}</b><div class="sub" style="margin:0">output/${esc(r.id)}/${esc(s.id)}/</div></div></div>
-      <div style="display:flex;gap:8px;align-items:center">${verdictPill(s)}${statusPill(s.status)}
+      <div style="display:flex;gap:8px;align-items:center">${verdictPill(s)}${statusPill(s.status)}${s.status === 'done' && i <= META.flowEnd ? (s.review === 'confirmed' ? '<span class="pill ok">✓ Đã chốt</span>' : `<button class="btn acc sm" data-sreview="${i}">Xem lại &amp; chốt</button>`) : ''}
         <select data-model="${i}" style="width:auto;padding:5px 28px 5px 10px;font-size:12px" ${r.running ? 'disabled' : ''}>${modelOptions(s.model)}</select>
         <button class="btn ghost sm" data-rerun="${i}" ${r.running || (window.SK[i] && !window.SK[i].ok) ? 'disabled' : ''} ${window.SK[i] && !window.SK[i].ok ? 'title="Thiếu SKILL — không chạy được"' : ''}>↻ Chạy lại chặng này</button></div></div>
     ${s.status === 'done' ? `<div class="meta"><span>Model <b>${esc(s.usedModel || s.model)}</b></span><span>Input <b>${fmt(u.input)}</b></span><span>Output <b>${fmt(u.output)}</b></span><span>Cache <b>${fmt(u.cacheRead + u.cacheCreate)}</b></span><span>Context <b>${fmt(ctx)} / ${fmt(s.contextWindow)}</b> (${((ctx / s.contextWindow) * 100).toFixed(1)}%)</span><span>Thời gian <b>${dur(s.ms)}</b></span><span>$<b>${(s.cost || 0).toFixed(4)}</b></span></div>` : ''}
@@ -138,12 +138,13 @@ function bindRun(r) {
   view.querySelectorAll('[data-view]').forEach((b) => { if (!b.hidden) load(b.dataset.view, 'result.md'); });
   view.querySelectorAll('[data-file]').forEach((a) => (a.onclick = (e) => { e.preventDefault(); openState[r.id + a.dataset.sid] = true; load(a.dataset.sid, a.dataset.file); }));
   view.querySelectorAll('[data-toggle]').forEach((b) => (b.onclick = () => { const sid = b.dataset.toggle; const box = $(`[data-view="${sid}"]`, view); const show = box.hidden; openState[r.id + sid] = show; box.hidden = !show; b.textContent = show ? 'Thu gọn' : 'Xem kết quả'; if (show) load(sid, 'result.md'); }));
+  view.querySelectorAll('[data-sreview]').forEach((b) => (b.onclick = () => openStageReview(r, +b.dataset.sreview, { refresh: () => vRun(r.id) })));
   view.querySelectorAll('[data-review]').forEach((b) => (b.onclick = () => openReviewModal(r, b.dataset.review.includes('owner') ? 'owner' : 'investor', { refresh: () => vRun(r.id) })));
   view.querySelectorAll('[data-rerun]').forEach((b) => (b.onclick = async () => {
     const i = +b.dataset.rerun; const model = $(`select[data-model="${i}"]`, view).value;
-    const later = Math.max(0, 3 - i);
-    const only = i > 3 ? true : later > 0 ? !confirm(`Chạy lại chặng "${r.stages[i].name}" và ${later} chặng sau nó?\n\nOK = chạy từ chặng này đến hết · Hủy = chỉ chạy riêng chặng này`) : true;
-    try { await jsend(`/api/runs/${r.id}/stages/${i}/rerun`, 'POST', { model, only }); vRun(r.id); } catch (e) { toast(e.message); }
+    const later = i > META.flowEnd ? 0 : r.stages.filter((q, k) => k > i && (i >= 3 || k >= 3) && q.status !== 'pending').length;   // chặng phụ thuộc đã chạy sẽ phải chạy và chốt lại
+    if (later && !confirm(`Chạy lại "${r.stages[i].name}" sẽ đưa ${later} chặng phụ thuộc về trạng thái chờ (phải chạy và chốt lại).\n\nOK = chạy lại · Hủy = giữ nguyên`)) return;
+    try { await jsend(`/api/runs/${r.id}/stages/${i}/rerun`, 'POST', { model }); vRun(r.id); } catch (e) { toast(e.message); }
   }));
 }
 

@@ -3,8 +3,11 @@
 Ứng dụng web chạy cục bộ (Node.js, `http://localhost:6688`) phân tích **3 báo cáo tài chính** — *Balance Sheet, Cash Flow, P&L* — rồi xuất **2 báo cáo** cho **Chủ doanh nghiệp** và **Nhà đầu tư** (PDF và/hoặc PowerPoint).
 
 ```
-Thông tin công ty → Balance Sheet → Cash Flow → P&L ─┬─► Báo cáo Chủ doanh nghiệp
-                                                       └─► Báo cáo Nhà đầu tư
+            ┌─► Balance Sheet ─┐
+Input (3 file) ─┼─► P&L ───────────┼─► Company Profile → Analysis ─┬─► Báo cáo Chủ doanh nghiệp
+            └─► Cash Flow ─────┘                               └─► Báo cáo Nhà đầu tư
+
+(Mỗi chặng chạy xong dừng ở màn hình **Review** — bạn xem và bấm **Chốt** thì chặng sau mới chạy.)
 ```
 
 Model (Claude, qua `claude` CLI) lo phần **diễn giải**; **code xác định** lo phần phải chính xác: đọc file, kiểm tra dữ liệu, **tính mọi chỉ số** (công thức lấy từ file Excel mẫu), dựng PDF/PowerPoint. Model không tự gõ số — nó viết token `{M12}` và script thay bằng số thật.
@@ -61,9 +64,9 @@ Chi tiết ở [knowledge-base/rulesets/fs-formulas.md](knowledge-base/rulesets/
 
 - Chủ doanh nghiệp: tóm tắt điều hành (4–6 thẻ KPI), an toàn tài chính, dòng tiền, vốn lưu động, **hành động ưu tiên**.
 - Nhà đầu tư: sinh lời & DuPont, chất lượng lợi nhuận, cấu trúc vốn, **luận điểm + rủi ro**, định giá nếu có.
-- **3 mẫu theo `Image/report template/`**: Navy & Mint (template 1), Noir & Orange (template 2), Sunshine Yellow (template 3) — màu lấy đúng từ template.
-- Sau khi tạo nội dung, màn hình **Review & export** cho phép chọn mẫu, xem trước **2–4 trang** (bìa, tóm tắt, mục đầu, hành động), chọn PDF / PowerPoint rồi bấm **Export**.
-- Biểu đồ theo **IBCS** (không trục Y, nhãn trực tiếp, gốc 0, ≤4 phân đoạn) tô theo màu của mẫu. File: `Bao-cao-Chu-doanh-nghiep.(pdf|pptx|html)`, `Bao-cao-Nha-dau-tu.(pdf|pptx|html)` trong `output/<run-id>/05-…` và `06-…`.
+- **Một mẫu duy nhất**: `Image/report template/template 1.jpg` (Navy & Mint) — màu lấy đúng từ template.
+- Sau khi tạo nội dung, màn hình **Review & export** cho phép xem trước **2–4 trang** (bìa, tóm tắt, mục đầu, hành động), chọn PDF / PowerPoint rồi bấm **Export**.
+- Biểu đồ theo **IBCS** (không trục Y, nhãn trực tiếp, gốc 0, ≤4 phân đoạn) tô theo màu của mẫu. File: `Bao-cao-Chu-doanh-nghiep.(pdf|pptx|html)`, `Bao-cao-Nha-dau-tu.(pdf|pptx|html)` trong `output/<run-id>/06-…` và `07-…`.
 
 ## Cấu trúc thư mục
 
@@ -78,7 +81,7 @@ lib/
   fs-stage.js  fs-report.js  pre/post dùng chung; dựng HTML, PDF (Edge/Chrome), PowerPoint (pptxgenjs)
   evaluator.js               Evaluator độc lập (cổng kiểm chứng)
   claude-cli.js  updater.js  gọi Claude CLI; tự cập nhật từ GitHub
-skills/                      01-company · 02-balance-sheet · 03-cash-flow · 04-pnl · 05-owner-report · 06-investor-report
+skills/                      01-balance-sheet · 02-pnl · 03-cash-flow · 04-company · 05-analysis · 06-owner-report · 07-investor-report
   <chặng>/SKILL.md  references/  assets/  scripts/(pre.js, post.js)
 knowledge-base/rulesets/     fs-formulas.md · fs-reading.md · fs-ibcs.md
 public/                      giao diện (index.html, theme.css, globe.js, hero.js, home.js, analysis.js, app.js …)

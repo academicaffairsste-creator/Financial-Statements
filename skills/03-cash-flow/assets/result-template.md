@@ -15,8 +15,8 @@
 ## 5. Dòng tiền tự do và chất lượng lợi nhuận
 …
 
-## 6. Kết nối với Balance Sheet
-- (Dòng tiền giải thích thế nào thay đổi tiền, vay, phải thu, tồn kho?)
+## 6. Đối chiếu chéo với Balance Sheet (theo kết quả code)
+- (Tiền cuối kỳ khớp Balance Sheet? Điều gì cần xem thêm ở phân tích Balance Sheet?)
 
 ## 7. Phát hiện chính
 | # | Phát hiện | Mức quan trọng | Bằng chứng (mã M#) | Liên quan Q# |

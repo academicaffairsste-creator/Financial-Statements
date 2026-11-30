@@ -6,13 +6,13 @@ const KSUB = { bs: 'Bảng cân đối kế toán', cf: 'Lưu chuyển tiền t�
 const WSTEPS = [{ name: 'Thông tin công ty', sub: 'Tên, ngành, điều cần biết' }, ...KINDS.map((k) => ({ name: KNAME[k], sub: KSUB[k] })), { name: 'Chạy workflow', sub: 'Kiểm tra & chạy' }];
 const BASIS = ['', 'Hợp nhất', 'Riêng lẻ'];
 const freshA = () => {
-  let models = null; try { models = JSON.parse(localStorage.getItem('fsa-models') || 'null'); } catch {}
+  let models = null; try { models = JSON.parse(localStorage.getItem('fsa-models7') || 'null'); } catch {}
   return {
     runId: null, step: 0, ctxFile: null, saveT: null, hit: null,
     company: { name: '', ticker: '', industry: '', activity: '', founded: '', hq: '', employees: '', currency: 'VND', basis: '', fyEnd: '', auditor: '', listed: 'listed', shares: '', sharePrice: '', ownerGoals: '', investorGoals: '', notes: '' },
     fs: { bs: null, cf: null, pnl: null },   // { file, candidates, suggested, st, keys, issues, busy, err, dirty }
     totals: { errors: 0, warns: 0 },
-    models: models && models.length === 6 ? models : Array(6).fill('sonnet'),
+    models: models && models.length === 7 ? models : Array(7).fill('sonnet'),
     gate: (() => { try { const g = JSON.parse(localStorage.getItem('fsa-gate') || 'null'); if (g && typeof g === 'object') return { enabled: !!g.enabled, model: g.model || 'sonnet' }; } catch {} return { enabled: false, model: 'sonnet' }; })(),
   };
 };
@@ -195,8 +195,8 @@ function paintIssues(kind) {
 function drawRun(host) {
   const miss = missing();
   const st = A.step; const row = (k) => { const F = A.fs[k]; const e = F && F.issues ? F.issues.filter((i) => i.sev === 'error').length : 0, w = F && F.issues ? F.issues.filter((i) => i.sev === 'warn').length : 0; return `<tr><td><b>${KNAME[k]}</b></td><td>${F && F.st ? esc(F.file) + ' · ' + esc(F.st.sheet) : '<span style="color:var(--err)">chưa nạp</span>'}</td><td>${F && F.st ? F.st.periods.length + ' kỳ · ' + F.st.rows.length + ' rows' : '—'}</td><td>${F && F.st ? `<span class="chip ${e ? 'e' : 'o'}">${e} lỗi</span> <span class="chip ${w ? 'w' : 'o'}">${w} cảnh báo</span>` : '—'}</td></tr>`; };
-  const labels = ['Thông tin công ty', 'Balance Sheet', 'Cash Flow', 'P&L', 'Báo cáo Chủ doanh nghiệp', 'Báo cáo Nhà đầu tư'];
-  host.innerHTML = `<div class="pg-head"><span class="pg-step">Bước 5/5</span><h2>Kiểm tra &amp; chạy</h2><p>Xem lại 3 báo cáo, chọn model rồi bắt đầu chạy workflow.</p></div><div class="card"><p class="sub">Luồng: <b>Thông tin công ty → Balance Sheet → Cash Flow → P&amp;L</b>, sau đó bạn chọn tạo báo cáo cho <b>Chủ doanh nghiệp</b> hoặc <b>Nhà đầu tư</b> (xong có thể tạo tiếp báo cáo còn lại).</p>
+  const labels = ['Balance Sheet', 'P&L', 'Cash Flow', 'Thông tin công ty', 'Phân tích tổng hợp', 'Báo cáo Chủ doanh nghiệp', 'Báo cáo Nhà đầu tư'];
+  host.innerHTML = `<div class="pg-head"><span class="pg-step">Bước 5/5</span><h2>Kiểm tra &amp; chạy</h2><p>Xem lại 3 báo cáo, chọn model rồi bắt đầu chạy workflow.</p></div><div class="card"><p class="sub">Luồng: <b>Input → 3 nhánh đọc (Balance Sheet · P&amp;L · Cash Flow) → Thông tin công ty → Phân tích tổng hợp → tách 2 báo cáo</b>. Mỗi chặng chạy xong sẽ dừng ở <b>màn hình Review</b>: bạn xem kết quả và bấm <b>Chốt</b> thì chặng kế tiếp mới chạy. Sau khi chốt phần phân tích tổng hợp (3 bảng nhóm chỉ số tốt/xấu), bạn chọn tạo báo cáo cho <b>Chủ doanh nghiệp</b> hoặc <b>Nhà đầu tư</b>.</p>
     <div class="sec"><b>Ngành nghề:</b> ${esc(A.company.industry || '— chưa nhập —')}</div>
     <div style="overflow:auto;margin-top:10px"><table class="tbl"><tr><th>Báo cáo</th><th>File / bảng</th><th>Quy mô</th><th>Kiểm tra</th></tr>${KINDS.map(row).join('')}</table></div>
     ${A.totals.errors ? `<div class="err-box" style="margin-top:10px">⚠ Còn <b>${A.totals.errors}</b> lỗi dữ liệu. Bạn vẫn chạy được, nhưng chỉ số liên quan sẽ bị gắn nhãn [Dữ liệu chưa chắc chắn]. Nên quay lại bước tương ứng và sửa trực tiếp trong lưới.</div>` : ''}
@@ -205,7 +205,7 @@ function drawRun(host) {
     <div class="sec" style="margin-top:14px"><label style="display:flex;gap:10px;align-items:center;cursor:pointer"><input type="checkbox" id="gate" ${A.gate.enabled ? 'checked' : ''}> <b>Bật cổng kiểm chứng (Evaluator độc lập)</b> <small style="color:var(--mut)">— chấm từng chặng theo tiêu chí nghiệm thu, trượt thì tự chạy lại tối đa 2 lần (tốn thêm token)</small></label></div>
     ${nav(`<button class="btn acc" id="go" ${miss.length ? 'disabled' : ''}>▶ Chạy workflow</button>`)}</div>`;
   bindNav();
-  host.querySelectorAll('[data-m]').forEach((s) => (s.onchange = () => { A.models[+s.dataset.m] = s.value; try { localStorage.setItem('fsa-models', JSON.stringify(A.models)); } catch {} }));
+  host.querySelectorAll('[data-m]').forEach((s) => (s.onchange = () => { A.models[+s.dataset.m] = s.value; try { localStorage.setItem('fsa-models7', JSON.stringify(A.models)); } catch {} }));
   $('#gate').onchange = () => { A.gate.enabled = $('#gate').checked; try { localStorage.setItem('fsa-gate', JSON.stringify(A.gate)); } catch {} };
   $('#go').onclick = async () => {
     if (A.totals.errors && !confirm(`Còn ${A.totals.errors} lỗi dữ liệu chưa sửa.\n\nOK = vẫn chạy · Hủy = quay lại sửa`)) return;

@@ -17,15 +17,20 @@ fs.mkdirSync(SCRATCH, { recursive: true });
 
 // 4 chặng chạy tuần tự + 2 nhánh báo cáo (người dùng chọn đối tượng sau khi xong chặng 4)
 const STAGES = [
-  { id: '01-company', name: 'Thông tin công ty', en: 'Company Profile', short: 'Company', kind: 'company' },
-  { id: '02-balance-sheet', name: 'Balance Sheet', en: 'Balance Sheet', short: 'Balance Sheet', kind: 'bs' },
-  { id: '03-cash-flow', name: 'Cash Flow', en: 'Cash Flow', short: 'Cash Flow', kind: 'cf' },
-  { id: '04-pnl', name: 'P&L', en: 'P&L', short: 'P&L', kind: 'pnl' },
-  { id: '05-owner-report', name: 'Báo cáo Chủ doanh nghiệp', en: 'Owner Report', short: 'Chủ doanh nghiệp', kind: 'report', audience: 'owner' },
-  { id: '06-investor-report', name: 'Báo cáo Nhà đầu tư', en: 'Investor Report', short: 'Nhà đầu tư', kind: 'report', audience: 'investor' },
+  { id: '01-balance-sheet', name: 'Balance Sheet', en: 'Balance Sheet', kind: 'bs' },
+  { id: '02-pnl', name: 'P&L', en: 'P&L', kind: 'pnl' },
+  { id: '03-cash-flow', name: 'Cash Flow', en: 'Cash Flow', kind: 'cf' },
+  { id: '04-company', name: 'Thông tin công ty', en: 'Company Profile', kind: 'company' },
+  { id: '05-analysis', name: 'Phân tích tổng hợp', en: 'Analysis', kind: 'analysis' },
+  { id: '06-owner-report', name: 'Báo cáo Chủ doanh nghiệp', en: 'Owner Report', kind: 'report', audience: 'owner' },
+  { id: '07-investor-report', name: 'Báo cáo Nhà đầu tư', en: 'Investor Report', kind: 'report', audience: 'investor' },
 ];
-const FLOW_END = 3;                       // chặng cuối của luồng tuần tự (P&L); sau đó chờ người dùng chọn đối tượng báo cáo
-const REPORT_IDX = { owner: 4, investor: 5 };
+// Luồng: Input → 3 nhánh đọc (BS, P&L, CF — chạy song song) → Company Profile → Analysis → tách 2: báo cáo Chủ doanh nghiệp / Nhà đầu tư.
+// Mỗi chặng trong luồng, sau khi chạy xong, chờ người dùng xem lại (Review) và "Chốt" thì chặng kế tiếp mới chạy.
+const READ_IDX = [0, 1, 2], COMPANY_IDX = 3, ANALYSIS_IDX = 4;
+const FLOW_END = ANALYSIS_IDX;            // chặng cuối trước khi tách 2 báo cáo
+const REPORT_IDX = { owner: 5, investor: 6 };
+const DEPS = [[], [], [], [0, 1, 2], [0, 1, 2, 3], [0, 1, 2, 3, 4], [0, 1, 2, 3, 4]];   // chặng i đọc kết quả (đã chốt) của những chặng nào
 const AUDIENCE_NAME = { owner: 'Chủ doanh nghiệp', investor: 'Nhà đầu tư' };
 const MODELS = [
   { id: 'sonnet', label: 'Sonnet (alias mới nhất)' },
@@ -53,15 +58,16 @@ const rd = (p) => (fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '');
 const wr = (p, s) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, s, 'utf8'); };
 const estTokens = (s) => Math.ceil((s || '').length / 3.6); // ước lượng thô trước khi gọi
 const runDir = (id) => path.join(OUTPUT, id);
-const loadRun = (id) => { try { return JSON.parse(rd(path.join(runDir(id), 'run.json'))); } catch { return null; } };
-const isCurrentRun = (r) => !!r && (!r.stages || !r.stages.length || r.stages[0].id === '01-company');   // phiên cũ (luồng Power BI) vẫn nằm trên đĩa nhưng không hiện trong giao diện mới
+const live = new Map();   // phiên đang chạy: một đối tượng chung cho luồng chạy và các endpoint (Chốt / Chạy lại)
+const loadRun = (id) => { if (live.has(id)) return live.get(id); try { return JSON.parse(rd(path.join(runDir(id), 'run.json'))); } catch { return null; } };
+const isCurrentRun = (r) => !!r && (!r.stages || !r.stages.length || r.stages[0].id === '01-balance-sheet');   // phiên cũ (luồng Power BI) vẫn nằm trên đĩa nhưng không hiện trong giao diện mới
 const saveRun = (run) => wr(path.join(runDir(run.id), 'run.json'), JSON.stringify(run, null, 2));
 const safeId = (s) => /^[\w\-]+$/.test(s);
 const readJsonSafe = (p) => { try { return JSON.parse(rd(p)); } catch { return null; } };
 
 // ---------- API: meta / docs ----------
 app.get('/api/health', (req, res) => res.json({ claude: CLAUDE.check(req.query.force === '1'), mock: MOCK, platform: process.platform, node: process.version, root: ROOT, port: LISTEN_PORT }));
-app.get('/api/meta', (req, res) => res.json({ stages: STAGES, models: MODELS, mock: MOCK, port: LISTEN_PORT, root: ROOT, flowEnd: FLOW_END, steps: STEP_LABELS.map((l) => l.map(([id, label]) => ({ id, label }))), kinds: FS_.KIND_NAME }));
+app.get('/api/meta', (req, res) => res.json({ stages: STAGES, models: MODELS, mock: MOCK, port: LISTEN_PORT, root: ROOT, flowEnd: FLOW_END, flow: { read: READ_IDX, company: COMPANY_IDX, analysis: ANALYSIS_IDX, reports: REPORT_IDX }, steps: STEP_LABELS.map((l) => l.map(([id, label]) => ({ id, label }))), kinds: FS_.KIND_NAME }));
 
 app.get('/api/docs/:k', (req, res) => {
   if (!DOCS[req.params.k]) return res.sendStatus(404);
@@ -319,7 +325,7 @@ const skillMeta = (id) => parseFront(rd(path.join(SKILLS, id, 'SKILL.md')));
 // Các file "bàn giao" của chặng trước: SKILL khai báo `handoff: a.json, b.json` trong frontmatter
 function handoffText(run, stageIdx) {
   let out = '', total = 0;
-  for (let i = 0; i < stageIdx; i++) {
+  for (const i of DEPS[stageIdx]) {
     const d = path.join(runDir(run.id), STAGES[i].id); if (!fs.existsSync(d)) continue;
     const want = String(skillMeta(STAGES[i].id).handoff || '').split(',').map((x) => x.trim()).filter(Boolean);
     for (const name of want) {
@@ -362,16 +368,15 @@ function buildPrompt(run, stageIdx, preOut, feedback) {
   const st3 = FS_.load(runDir(run.id));
   const units = [...new Set(Object.values(st3).map((s) => s.unit).filter(Boolean))];
   parts.push('# DỮ LIỆU ĐẦU VÀO\nCác báo cáo đã nạp: ' + FS_.KINDS.map((k) => st3[k] ? `${FS_.KIND_NAME[k]} (${st3[k].file}, sheet "${st3[k].sheet}", kỳ ${st3[k].periods[0] ? st3[k].periods[0].label : '?'}–${st3[k].periods.at(-1) ? st3[k].periods.at(-1).label : '?'}${st3[k].edited ? ', người dùng đã sửa tay' : ''})` : `${FS_.KIND_NAME[k]} (CHƯA có)`).join('; ') + '.\nĐơn vị tiền: ' + (units.join(' / ') || '(chưa rõ)') + '. Thư mục dữ liệu: ' + sdir.replace(/\\/g, '/'));
-  for (let i = 0; i < stageIdx; i++) {
-    if (STAGES[i].kind === 'report') continue;
+  for (const i of DEPS[stageIdx]) {
     const t = rd(path.join(runDir(run.id), STAGES[i].id, 'result.md'));
-    parts.push('# OUTPUT CHẶNG ' + (i + 1) + ': ' + STAGES[i].name + '\n' + (t || '(chặng này chưa được chạy — không có kết quả; hãy làm với thông tin hiện có và ghi rõ những gì còn thiếu)'));
+    parts.push('# KẾT QUẢ ĐÃ CHỐT CỦA CHẶNG ' + STAGES[i].name + '\n' + (t || '(chặng này chưa có kết quả; hãy làm với thông tin hiện có và ghi rõ những gì còn thiếu)'));
   }
   const ho = handoffText(run, stageIdx); if (ho) parts.push('# FILE BÀN GIAO TỪ CÁC CHẶNG TRƯỚC' + ho);
   if (preOut) parts.push('# KẾT QUẢ SCRIPT TIỀN XỬ LÝ (scripts/pre.js — số liệu do CODE tính, trích mã M#, không tự tính lại)\n' + preOut);
   if (st.kind === 'report') {
     const opt = readJsonSafe(path.join(runDir(run.id), st.id, 'options.json')) || {};
-    parts.push('# ĐỐI TƯỢNG VÀ ĐỊNH DẠNG BÁO CÁO\nĐối tượng: **' + AUDIENCE_NAME[st.audience] + '**. Người dùng sẽ chọn MẪU (Navy & Mint / Noir & Orange / Sunshine Yellow) và định dạng PDF / PowerPoint ở bước Xem trước & Xuất — bạn chỉ viết nội dung, không nhắc tới màu hay bố cục.');
+    parts.push('# ĐỐI TƯỢNG VÀ ĐỊNH DẠNG BÁO CÁO\nĐối tượng: **' + AUDIENCE_NAME[st.audience] + '**. Người dùng sẽ chọn định dạng PDF / PowerPoint ở bước Xem trước & Xuất (báo cáo dùng một mẫu duy nhất: Navy & Mint) — bạn chỉ viết nội dung, không nhắc tới màu hay bố cục.');
   }
   if (feedback) {
     const prev = rd(path.join(runDir(run.id), st.id, 'result.md'));
@@ -443,7 +448,7 @@ const MOCK_VERDICT = (ac) => {
   const fail = mockFailLeft > 0 && ac.length; if (fail) mockFailLeft--;
   return JSON.stringify({ score: fail ? 40 : 90, criteria: ac.map((c, k) => ({ id: c.id, pass: !(fail && k === 0), note: '(MOCK)' })), feedback: fail ? '1. (MOCK) sửa AC1' : '' });
 };
-const EVAL_EXTRA = [[], [], [], [], [], []];
+const EVAL_EXTRA = STAGES.map(() => []);
 
 // Một lượt chấm độc lập (model riêng, chỉ đọc). Trả { verdict: PASS|FAIL|ERROR|SKIP, score, criteria, feedback, failedCritical }
 async function evaluateStage(run, i, attempt) {
@@ -451,7 +456,7 @@ async function evaluateStage(run, i, attempt) {
   const ac = EV.loadAC(SKILLS, st.id);
   if (!ac.length) return { verdict: 'SKIP', score: null, criteria: [], feedback: '', failedCritical: [], note: 'Chặng này chưa có assets/evaluator.md' };
   const handoffFiles = String(skillMeta(st.id).handoff || '').split(',').map((x) => x.trim()).filter(Boolean);
-  const evidence = EV.gatherEvidence(runDir(run.id), i, STAGES.map((x) => x.id), { handoffFiles, extraFiles: EVAL_EXTRA[i] || [] });
+  const evidence = EV.gatherEvidence(runDir(run.id), i, STAGES.map((x) => x.id), { handoffFiles, extraFiles: EVAL_EXTRA[i] || [], deps: DEPS[i] });
   const prompt = EV.buildEvalPrompt({ stageName: st.name, stageIdx: i, ac, evidence, attempt });
   wr(path.join(dir, 'evaluator-prompt.md'), prompt);
   let r;
@@ -512,12 +517,13 @@ async function execStage(run, i) {
 // ---------- Các bước nhỏ bên trong mỗi chặng — hiển thị trên workflow ----------
 const fmtK = (n) => (n >= 10000 ? Math.round(n / 1000) + 'k' : n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(n));
 const STAGE_STEPS = [
-  [['prompt', 'Đọc thông tin công ty'], ['model', 'Model viết hồ sơ công ty'], ['post', 'Kiểm tra cấu trúc']],
   [['pre', 'Kiểm tra dữ liệu + tính chỉ số (code)'], ['prompt', 'Chuẩn bị prompt'], ['model', 'Model phân tích BS'], ['post', 'Kiểm tra mã M#']],
-  [['pre', 'Kiểm tra dữ liệu + tính chỉ số (code)'], ['prompt', 'Chuẩn bị prompt'], ['model', 'Model phân tích CF'], ['post', 'Kiểm tra mã M#']],
   [['pre', 'Kiểm tra dữ liệu + tính chỉ số (code)'], ['prompt', 'Chuẩn bị prompt'], ['model', 'Model phân tích P&L'], ['post', 'Kiểm tra mã M#']],
-  [['pre', 'Gom số liệu 3 báo cáo'], ['prompt', 'Chuẩn bị prompt'], ['model', 'Model viết nội dung báo cáo'], ['post', 'Dựng PDF / PowerPoint']],
-  [['pre', 'Gom số liệu 3 báo cáo'], ['prompt', 'Chuẩn bị prompt'], ['model', 'Model viết nội dung báo cáo'], ['post', 'Dựng PDF / PowerPoint']],
+  [['pre', 'Kiểm tra dữ liệu + tính chỉ số (code)'], ['prompt', 'Chuẩn bị prompt'], ['model', 'Model phân tích CF'], ['post', 'Kiểm tra mã M#']],
+  [['prompt', 'Đọc thông tin công ty + 3 kết quả đã chốt'], ['model', 'Model viết hồ sơ công ty'], ['post', 'Kiểm tra cấu trúc']],
+  [['pre', 'Gom 3 báo cáo + chấm nhóm chỉ số (code)'], ['prompt', 'Chuẩn bị prompt'], ['model', 'Model viết insight tổng hợp'], ['post', 'Kiểm tra mã M#']],
+  [['pre', 'Gom số liệu 3 báo cáo'], ['prompt', 'Chuẩn bị prompt'], ['model', 'Model viết nhận định & khuyến nghị'], ['post', 'Chốt nội dung báo cáo']],
+  [['pre', 'Gom số liệu 3 báo cáo'], ['prompt', 'Chuẩn bị prompt'], ['model', 'Model viết nhận định & luận điểm'], ['post', 'Chốt nội dung báo cáo']],
 ];
 const STEP_LABELS = STAGE_STEPS;
 function initSteps(run, i) {
@@ -600,28 +606,38 @@ function logMemory(run, audience) {
 }
 const reportsDone = (run) => Object.keys(REPORT_IDX).every((a) => run.stages[REPORT_IDX[a]] && run.stages[REPORT_IDX[a]].status === 'done');
 
-async function runPipeline(run, from, only) {
-  running.add(run.id); run.status = 'running'; run.waitFor = null; saveRun(run);
-  let ok = true;
-  for (let i = from; i <= Math.min(FLOW_END, STAGES.length - 1); i++) {
-    if (!(await execStage(run, i))) { ok = false; break; }
-    if (only) break;
-  }
-  const flowDone = run.stages.slice(0, FLOW_END + 1).every((s) => s.status === 'done');
-  if (!ok) run.status = 'error';
-  else if (flowDone && !only) { run.status = 'waiting'; run.waitFor = 'audience'; }   // dừng, hỏi: tạo báo cáo cho ai?
-  else run.status = flowDone ? 'waiting' : 'partial';
-  if (run.status === 'waiting') run.waitFor = 'audience';
-  saveRun(run); running.delete(run.id);
+const isDone = (run, i) => !!run.stages[i] && run.stages[i].status === 'done';
+const isConfirmed = (run, idxs) => idxs.every((i) => isDone(run, i) && run.stages[i].review === 'confirmed');
+const FLOW_IDX = [...READ_IDX, COMPANY_IDX, ANALYSIS_IDX];
+const RUN_BUSY = 'Phiên này đang chạy một chặng — hãy đợi chặng đó xong rồi chạy tiếp.';
+
+// Chạy một nhóm chặng (3 nhánh đọc chạy song song). Chặng chạy xong có review='pending' = chờ người dùng xem lại và Chốt.
+async function runStages(run, idxs) {
+  running.add(run.id); live.set(run.id, run); run.status = 'running'; run.waitFor = null; saveRun(run);
+  try { await Promise.all(idxs.map(async (i) => { if (await execStage(run, i)) run.stages[i].review = 'pending'; })); }
+  finally { running.delete(run.id); live.delete(run.id); }
+  advance(run);
+}
+// Sau khi một nhóm chặng chạy xong hoặc người dùng vừa Chốt: chạy chặng kế tiếp nếu điều kiện đủ; nếu không thì chờ.
+function advance(run) {
+  if (running.has(run.id)) return;
+  const pending = (i) => run.stages[i] && run.stages[i].status === 'pending';
+  if (isConfirmed(run, READ_IDX) && pending(COMPANY_IDX)) { runStages(run, [COMPANY_IDX]); return; }
+  if (isConfirmed(run, [...READ_IDX, COMPANY_IDX]) && pending(ANALYSIS_IDX)) { runStages(run, [ANALYSIS_IDX]); return; }
+  const awaiting = FLOW_IDX.some((i) => isDone(run, i) && run.stages[i].review !== 'confirmed');
+  if (FLOW_IDX.some((i) => run.stages[i].status === 'error')) { run.status = 'error'; run.waitFor = awaiting ? 'review' : null; }
+  else if (isConfirmed(run, FLOW_IDX)) { run.status = reportsDone(run) ? 'done' : 'waiting'; run.waitFor = run.status === 'waiting' ? 'audience' : null; }
+  else { run.status = 'waiting'; run.waitFor = 'review'; }
+  saveRun(run);
 }
 async function runReport(run, audience) {
   const idx = REPORT_IDX[audience];
-  running.add(run.id); run.status = 'running'; run.waitFor = null; saveRun(run);
+  running.add(run.id); live.set(run.id, run); run.status = 'running'; run.waitFor = null; saveRun(run);
   const ok = await execStage(run, idx);
   run.reports = run.reports || {}; run.reports[audience] = { ...(run.reports[audience] || {}), status: ok ? 'ready' : 'error', endedAt: Date.now(), files: run.stages[idx].files || [] };   // ready = nội dung đã chốt, chờ người dùng xem trước & xuất
   if (ok) logMemory(run, audience);
   run.status = reportsDone(run) ? 'done' : 'waiting'; run.waitFor = run.status === 'waiting' ? 'audience' : null;
-  saveRun(run); running.delete(run.id);
+  saveRun(run); running.delete(run.id); live.delete(run.id);
 }
 function totals(run) {
   const t = { input: 0, output: 0, cacheRead: 0, cacheCreate: 0, cost: 0, ms: 0, maxContext: 0, contextWindow: 0 };
@@ -640,52 +656,50 @@ const newStages = (models) => STAGES.map((s, i) => ({ id: s.id, name: s.name, st
 app.post('/api/runs/:id/start', (req, res) => {
   const run = loadRun(req.params.id);
   if (!run) return res.sendStatus(404);
-  if (running.has(run.id)) return res.status(409).json({ error: 'Phiên này đang chạy một chặng — hãy đợi chặng đó xong rồi chạy tiếp.' });
-  const { company, models, only, gate } = req.body;
+  if (running.has(run.id)) return res.status(409).json({ error: RUN_BUSY });
+  const { company, models, gate } = req.body;
   if (gate !== undefined) run.gate = gate && gate.enabled ? { enabled: true, model: modelName(gate.model) } : { enabled: false };
   const c = cleanCompany(company || (run.form && run.form.company));
   c.name = c.name || c.industry || 'Doanh nghiệp';   // giao diện không còn hỏi tên/mã: lấy ngành nghề làm nhãn của lần chạy
   const have = FS_.load(runDir(run.id)); const lack = FS_.KINDS.filter((k) => !have[k]);
   if (lack.length) return res.status(400).json({ error: 'Chưa nạp: ' + lack.map((k) => FS_.KIND_NAME[k]).join(', ') + '.' });
   run.form = { ...(run.form || {}), company: c }; run.file = c.name + (c.ticker ? ' (' + c.ticker + ')' : '');
-  const model = (i) => (Array.isArray(models) && models[i]) || (run.stages && run.stages[i] && run.stages[i].model) || 'sonnet';
-  const single = Array.isArray(only) && only.length === 1 && Number.isInteger(only[0]) && only[0] >= 0 && only[0] <= FLOW_END ? only[0] : null;
-  { const miss = single !== null ? missingSkills(single, single) : missingSkills(0, FLOW_END); if (miss.length) return res.status(400).json({ error: missingMsg(miss), code: 'skill_missing', missing: miss }); }
-  if (single !== null) {
-    if (!run.stages || run.stages.length !== STAGES.length) run.stages = newStages(models);
-    run.stages[single].model = model(single); if (!run.startedAt) run.startedAt = Date.now(); saveRun(run);
-    runPipeline(run, single, true);
-  } else {
-    run.stages = STAGES.map((s, i) => ({ id: s.id, name: s.name, status: 'pending', model: model(i) }));
-    run.reports = {}; run.memoryLogged = {}; run.startedAt = Date.now(); saveRun(run);
-    runPipeline(run, 0, false);
-  }
+  { const miss = missingSkills(0, FLOW_END); if (miss.length) return res.status(400).json({ error: missingMsg(miss), code: 'skill_missing', missing: miss }); }
+  run.stages = newStages(models); run.reports = {}; run.memoryLogged = {}; run.startedAt = Date.now(); saveRun(run);
+  runStages(run, READ_IDX);   // 3 nhánh đọc chạy song song; xong thì chờ người dùng xem lại và Chốt từng chặng
   res.json({ ok: true });
 });
-// Sau chặng P&L: người dùng chọn tạo báo cáo cho ai (Chủ doanh nghiệp / Nhà đầu tư) và định dạng (PDF / PowerPoint)
+// Màn hình Review: người dùng xem kết quả một chặng rồi "Chốt" → khi đủ điều kiện, chặng kế tiếp tự chạy
+app.post('/api/runs/:id/stages/:n/confirm', (req, res) => {
+  const run = safeId(req.params.id) && loadRun(req.params.id); const i = Number(req.params.n);
+  if (!run || !run.stages || !Number.isInteger(i) || i < 0 || i > FLOW_END || !run.stages[i]) return res.sendStatus(404);
+  if (run.stages[i].status !== 'done') return res.status(400).json({ error: 'Chặng chưa chạy xong — chưa thể chốt.' });
+  run.stages[i].review = 'confirmed'; run.stages[i].confirmedAt = Date.now(); saveRun(run);
+  advance(run);
+  res.json({ ok: true });
+});
+// Sau khi Analysis được chốt: người dùng chọn tạo báo cáo cho ai (Chủ doanh nghiệp / Nhà đầu tư)
 app.post('/api/runs/:id/report', (req, res) => {
   const run = safeId(req.params.id) && loadRun(req.params.id); if (!run) return res.sendStatus(404);
   if (running.has(run.id)) return res.status(409).json({ error: 'Phiên này đang chạy — hãy đợi xong rồi chọn tiếp.' });
-  const { audience, formats, model, theme } = req.body; const idx = REPORT_IDX[audience]; const th = FR.themeOf(theme).id;
+  const { audience, formats, model } = req.body; const idx = REPORT_IDX[audience];
   if (!idx) return res.status(400).json({ error: 'audience phải là owner hoặc investor' });
-  for (let k = 0; k <= FLOW_END; k++) if (!run.stages[k] || run.stages[k].status !== 'done') return res.status(400).json({ error: 'Cần hoàn thành 4 chặng đầu (Company, Balance Sheet, Cash Flow, P&L) trước khi tạo báo cáo.' });
+  if (!isConfirmed(run, FLOW_IDX)) return res.status(400).json({ error: 'Cần xem lại và chốt cả 5 chặng (Balance Sheet, P&L, Cash Flow, Company Profile, Analysis) trước khi tạo báo cáo.' });
   const fmts = [...new Set([].concat(formats || []).map(String))].filter((f) => ['pdf', 'pptx'].includes(f));
-  if (!fmts.length) fmts.push('pdf', 'pptx');   // định dạng + mẫu chốt ở bước Xem trước & Xuất
+  if (!fmts.length) fmts.push('pdf', 'pptx');   // định dạng chốt ở bước Xem trước & Xuất
   { const miss = missingSkills(idx, idx); if (miss.length) return res.status(400).json({ error: missingMsg(miss), code: 'skill_missing', missing: miss }); }
   run.stages[idx] = { id: STAGES[idx].id, name: STAGES[idx].name, status: 'pending', model: modelName(model || run.stages[idx].model) };
-  run.reports = run.reports || {}; run.reports[audience] = { status: 'running', formats: fmts, theme: th, startedAt: Date.now() };
-  wr(path.join(runDir(run.id), STAGES[idx].id, 'options.json'), JSON.stringify({ audience, formats: fmts, theme: th }));
+  run.reports = run.reports || {}; run.reports[audience] = { status: 'running', formats: fmts, startedAt: Date.now() };
+  wr(path.join(runDir(run.id), STAGES[idx].id, 'options.json'), JSON.stringify({ audience, formats: fmts }));
   saveRun(run); runReport(run, audience);
   res.json({ ok: true });
 });
 
-// ---------- Mẫu báo cáo (theo Image/report template/), xem trước 2–4 trang, xuất PDF / PowerPoint ----------
-app.get('/api/report-templates', (req, res) => res.json(FR.listThemes()));
-app.get('/api/report-templates/:id/image', (req, res) => { const f = FR.themeImage(req.params.id); if (!f) return res.sendStatus(404); res.sendFile(f); });
+// ---------- Xem trước 2–4 trang (mẫu 1: Navy & Mint), xuất PDF / PowerPoint ----------
 const audOk = (a) => REPORT_IDX[a] != null;
 app.get('/api/runs/:id/report/:aud/preview', (req, res) => {
   const run = safeId(req.params.id) && loadRun(req.params.id); if (!run || !audOk(req.params.aud)) return res.sendStatus(404);
-  try { res.type('html').send(FR.previewHtml(runDir(run.id), path.join(runDir(run.id), STAGES[REPORT_IDX[req.params.aud]].id), req.params.aud, String(req.query.theme || ''), req.query.pages)); }
+  try { res.type('html').send(FR.previewHtml(runDir(run.id), path.join(runDir(run.id), STAGES[REPORT_IDX[req.params.aud]].id), req.params.aud, req.query.pages)); }
   catch (e) { res.status(400).type('text/plain').send(e.message); }
 });
 app.post('/api/runs/:id/report/:aud/export', async (req, res) => {
@@ -694,35 +708,37 @@ app.post('/api/runs/:id/report/:aud/export', async (req, res) => {
   const idx = REPORT_IDX[aud]; const sd = path.join(runDir(run.id), STAGES[idx].id);
   if (!run.stages[idx] || run.stages[idx].status !== 'done' || !fs.existsSync(path.join(sd, 'report.resolved.json'))) return res.status(400).json({ error: 'Báo cáo chưa được tạo — hãy tạo nội dung trước khi xuất.' });
   const fmts = [...new Set([].concat(req.body.formats || []).map(String))].filter((f) => ['pdf', 'pptx'].includes(f)); if (!fmts.length) return res.status(400).json({ error: 'Chọn ít nhất 1 định dạng: PDF hoặc PowerPoint.' });
-  const th = FR.themeOf(req.body.theme).id;
   running.add(run.id);
   try {
-    const out = await FR.exportReport(runDir(run.id), sd, aud, th, fmts);
-    run.reports = run.reports || {}; run.reports[aud] = { ...(run.reports[aud] || {}), status: 'done', theme: th, formats: fmts, exportedAt: Date.now() };
+    const out = await FR.exportReport(runDir(run.id), sd, aud, fmts);
+    run.reports = run.reports || {}; run.reports[aud] = { ...(run.reports[aud] || {}), status: 'done', formats: fmts, exportedAt: Date.now() };
     run.stages[idx].files = listFiles(sd).map((f) => f.path).sort((a, b) => (a === 'result.md' ? -1 : b === 'result.md' ? 1 : a.localeCompare(b))).slice(0, 400);
     run.reports[aud].files = run.stages[idx].files; saveRun(run);
-    res.json({ ok: true, theme: th, files: out.files, errors: out.errors });
+    res.json({ ok: true, files: out.files, errors: out.errors });
   } catch (e) { res.status(500).json({ error: e.message }); }
   finally { running.delete(run.id); }
 });
+// Chạy lại một chặng: các chặng phụ thuộc vào nó bị đưa về "chờ" (phải chạy và chốt lại)
 app.post('/api/runs/:id/stages/:n/rerun', (req, res) => {
-  const run = loadRun(req.params.id); const i = Number(req.params.n);
-  if (!run || !run.stages[i]) return res.sendStatus(404);
-  if (running.has(run.id)) return res.status(409).json({ error: 'Phiên này đang chạy một chặng — hãy đợi chặng đó xong rồi chạy tiếp.' });
-  if (req.body.model) run.stages[i].model = req.body.model;
+  const run = safeId(req.params.id) && loadRun(req.params.id); const i = Number(req.params.n);
+  if (!run || !run.stages || !run.stages[i]) return res.sendStatus(404);
+  if (running.has(run.id)) return res.status(409).json({ error: RUN_BUSY });
+  if (req.body.model) run.stages[i].model = modelName(req.body.model);
   if (req.body.gate !== undefined) run.gate = req.body.gate && req.body.gate.enabled ? { enabled: true, model: modelName(req.body.gate.model) } : { enabled: false };
-  if (i > FLOW_END) { // báo cáo: chạy lại đúng đối tượng với định dạng đã chọn trước đó
+  { const miss = missingSkills(i, i); if (miss.length) return res.status(400).json({ error: missingMsg(miss), code: 'skill_missing', missing: miss }); }
+  if (!isConfirmed(run, DEPS[i])) return res.status(400).json({ error: 'Các chặng phía trước chưa được xem lại và chốt.' });
+  if (i > FLOW_END) {   // báo cáo: chạy lại đúng đối tượng
     const audience = STAGES[i].audience; const prev = (run.reports || {})[audience] || {};
-    for (let k = 0; k <= FLOW_END; k++) if (run.stages[k].status !== 'done') return res.status(400).json({ error: 'Các chặng trước chưa hoàn thành' });
-    { const miss = missingSkills(i, i); if (miss.length) return res.status(400).json({ error: missingMsg(miss), code: 'skill_missing', missing: miss }); }
     const fmts = prev.formats && prev.formats.length ? prev.formats : ['pdf', 'pptx'];
-    const th = FR.themeOf(prev.theme).id; run.reports = run.reports || {}; run.reports[audience] = { status: 'running', formats: fmts, theme: th, startedAt: Date.now() };
-    wr(path.join(runDir(run.id), STAGES[i].id, 'options.json'), JSON.stringify({ audience, formats: fmts, theme: th }));
+    run.reports = run.reports || {}; run.reports[audience] = { status: 'running', formats: fmts, startedAt: Date.now() };
+    wr(path.join(runDir(run.id), STAGES[i].id, 'options.json'), JSON.stringify({ audience, formats: fmts }));
     saveRun(run); runReport(run, audience); return res.json({ ok: true });
   }
-  for (let k = 0; k < i; k++) if (run.stages[k].status !== 'done') return res.status(400).json({ error: 'Các chặng trước chưa hoàn thành' });
-  { const miss = missingSkills(i, req.body.only ? i : FLOW_END); if (miss.length) return res.status(400).json({ error: missingMsg(miss), code: 'skill_missing', missing: miss }); }
-  runPipeline(run, i, !!req.body.only);
+  const fresh = (k) => ({ id: STAGES[k].id, name: STAGES[k].name, status: 'pending', model: run.stages[k].model });
+  run.stages[i] = fresh(i);
+  for (let k = i + 1; k < STAGES.length; k++) if (DEPS[k].includes(i)) run.stages[k] = fresh(k);   // chặng phụ thuộc: phải chạy và chốt lại
+  run.reports = {}; saveRun(run);
+  runStages(run, [i]);
   res.json({ ok: true });
 });
 // Hoạt động gần đây (chuông thông báo + trạng thái sidebar): flow nào đang chạy / chờ chọn / lỗi / đã xong
@@ -744,7 +760,7 @@ app.get('/api/activity', (req, res) => {
       stage: si >= 0 ? { n: si + 1, name: st[si].name, phase: st[si].phase || '', attempt: st[si].attempt || 0 } : null,
       error: err >= 0 && !isRun ? String(st[err].error || '').slice(0, 160) : '',
       doneStages: st.map((s, i) => (s.status === 'done' ? i + 1 : 0)).filter(Boolean),
-      waitingFor: waiting ? ['Chọn đối tượng báo cáo'] : undefined,
+      waitingFor: waiting ? [r.waitFor === 'review' ? 'Xem lại & chốt chặng' : 'Chọn đối tượng báo cáo'] : undefined,
     });
   }
   res.json({ items, running: runningN, total: ids.length, mock: MOCK, now: Date.now(), root: ROOT, port: LISTEN_PORT });

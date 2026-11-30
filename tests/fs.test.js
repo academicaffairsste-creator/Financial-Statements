@@ -87,44 +87,60 @@ function makeRunDir() {
 const runScript = (skill, which, dir, stageDir) => cp.spawnSync(process.execPath, [path.join(ROOT, 'skills', skill, 'scripts', which + '.js'), dir, stageDir], { encoding: 'utf8', env: { ...process.env, BIE_ROOT: ROOT } });
 
 test('Script pre/post của chặng Balance Sheet: in số liệu có mã M#, thay token, cảnh báo mã lạ', { skip: skipNoSample }, () => {
-  const dir = makeRunDir(), sd = path.join(dir, '02-balance-sheet'); fs.mkdirSync(sd, { recursive: true });
-  const pre = runScript('02-balance-sheet', 'pre', dir, sd); assert.strictEqual(pre.status, 0, pre.stderr);
+  const dir = makeRunDir(), sd = path.join(dir, '01-balance-sheet'); fs.mkdirSync(sd, { recursive: true });
+  const pre = runScript('01-balance-sheet', 'pre', dir, sd); assert.strictEqual(pre.status, 0, pre.stderr);
   assert.match(pre.stdout, /Hệ số thanh toán hiện hành/); assert.match(pre.stdout, /\| M\d+ \|/); assert.ok(fs.existsSync(path.join(sd, 'metrics.json'))); assert.ok(fs.existsSync(path.join(sd, 'data-checks.json')));
   const code = JSON.parse(fs.readFileSync(path.join(sd, 'metrics.json'), 'utf8')).ratios.find((r) => r.id === 'current_ratio').code;
   fs.writeFileSync(path.join(sd, 'result.md'), `# BS\nHệ số {${code}} và mã lạ M999 và {M888}.`);
-  const post = runScript('02-balance-sheet', 'post', dir, sd); assert.strictEqual(post.status, 0, post.stderr);
+  const post = runScript('01-balance-sheet', 'post', dir, sd); assert.strictEqual(post.status, 0, post.stderr);
   const out = fs.readFileSync(path.join(sd, 'result.md'), 'utf8'); assert.match(out, /\dx \(M\d+\)/); assert.match(out, /Kiểm tra tự động/);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('Chặng báo cáo: post chốt nội dung (số lấy từ code); xuất theo MẪU đã chọn, xem trước 2–4 trang', { skip: skipNoSample }, async () => {
-  const dir = makeRunDir(), sd = path.join(dir, '05-owner-report'); fs.mkdirSync(sd, { recursive: true });
-  const pre = runScript('05-owner-report', 'pre', dir, sd); assert.strictEqual(pre.status, 0, pre.stderr); assert.match(pre.stdout, /Danh mục biểu đồ/);
+test('Chặng báo cáo: post chốt nội dung (số lấy từ code); chỉ dùng mẫu 1 (Navy & Mint), xem trước 2–4 trang', { skip: skipNoSample }, async () => {
+  const dir = makeRunDir(), sd = path.join(dir, '06-owner-report'); fs.mkdirSync(sd, { recursive: true });
+  const pre = runScript('06-owner-report', 'pre', dir, sd); assert.strictEqual(pre.status, 0, pre.stderr); assert.match(pre.stdout, /Danh mục biểu đồ/);
   const m = JSON.parse(fs.readFileSync(path.join(sd, 'metrics.json'), 'utf8')); const cd = (id) => m.ratios.find((r) => r.id === id).code;
   fs.writeFileSync(path.join(sd, 'options.json'), JSON.stringify({ formats: ['pptx'] }));
   fs.writeFileSync(path.join(sd, 'report.json'), JSON.stringify({ audience: 'owner', title: 'T', headline: `ROE {${cd('roe')}}`, kpis: [{ code: cd('roe') }, { code: cd('current_ratio') }], sections: [{ title: 'S1', message: `ROE {${cd('roe')}}`, chart: 'rev_ni', bullets: ['x'] }, { title: 'S2', message: 'm', chart: 'nope', bullets: [] }], risks: [{ text: 'r', level: 'high', codes: [cd('roe')] }], actions: [{ text: 'a', why: 'w', priority: '1' }], assumptions: ['g'] }));
   fs.writeFileSync(path.join(sd, 'result.md'), '# ok');
-  const post = runScript('05-owner-report', 'post', dir, sd); assert.strictEqual(post.status, 0, post.stderr + post.stdout);
+  const post = runScript('06-owner-report', 'post', dir, sd); assert.strictEqual(post.status, 0, post.stderr + post.stdout);
   assert.ok(fs.existsSync(path.join(sd, 'report.resolved.json'))); assert.ok(!fs.existsSync(path.join(sd, 'Bao-cao-Chu-doanh-nghiep.pptx')), 'post chỉ chốt nội dung — file xuất chỉ dựng khi người dùng bấm Xuất');
   const FR = require('../lib/fs-report.js');
-  assert.deepStrictEqual(FR.listThemes().map((t) => t.id), ['navy', 'noir', 'sun']);
-  const pv = (t, n) => FR.previewHtml(dir, sd, 'owner', t, n);
-  assert.strictEqual((pv('navy', 2).match(/<section class="page/g) || []).length, 2); assert.strictEqual((pv('navy', 4).match(/<section class="page/g) || []).length, 4);
-  assert.match(pv('noir', 3), /class="t-noir pv"/); assert.match(pv('sun', 3), /--cv:#FFE600/); assert.match(pv('navy', 3), /--ac:#3DD68C/); assert.match(pv('noir', 3), /--ac:#E8742A/);
-  const ex = await FR.exportReport(dir, sd, 'owner', 'noir', ['pptx']); assert.deepStrictEqual(ex.errors, []); assert.strictEqual(ex.theme, 'noir');
+  assert.strictEqual(FR.listThemes, undefined, 'không còn chọn mẫu');
+  const pv = (n) => FR.previewHtml(dir, sd, 'owner', n);
+  assert.strictEqual((pv(2).match(/<section class="page/g) || []).length, 2); assert.strictEqual((pv(4).match(/<section class="page/g) || []).length, 4);
+  assert.match(pv(3), /--ac:#3DD68C/); assert.match(pv(3), /--cv:#12294B/);   // đúng màu "template 1.jpg"
+  const ex = await FR.exportReport(dir, sd, 'owner', ['pptx']); assert.deepStrictEqual(ex.errors, []);
   assert.ok(fs.existsSync(path.join(sd, 'Bao-cao-Chu-doanh-nghiep.pptx'))); assert.ok(!fs.existsSync(path.join(sd, 'Bao-cao-Chu-doanh-nghiep.pdf')), 'chỉ chọn pptx thì không dựng pdf');
-  const html = fs.readFileSync(path.join(sd, 'Bao-cao-Chu-doanh-nghiep.html'), 'utf8'); assert.match(html, /<svg/); assert.match(html, /t-noir/); assert.doesNotMatch(html, /\{M\d+/);
+  const html = fs.readFileSync(path.join(sd, 'Bao-cao-Chu-doanh-nghiep.html'), 'utf8'); assert.match(html, /<svg/); assert.doesNotMatch(html, /\{M\d+/);
   const r = JSON.parse(fs.readFileSync(path.join(sd, 'report-build.json'), 'utf8')); assert.deepStrictEqual(r.missingCharts, ['nope']);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test('Chấm nhóm chỉ số bằng code: 3 bảng, mỗi chỉ số có mức Tốt / Ổn định / Cần theo dõi / Yếu; chặng Analysis in bảng + ghi tables.json', { skip: skipNoSample }, () => {
+  const RT = require('../lib/fs-rate.js'); const dir = makeRunDir(); const calc = C.compute(S.load(dir), {});
+  const t = RT.rateAll(calc); assert.deepStrictEqual(t.tables.map((x) => x.id), ['bs', 'pnl', 'cf']);
+  for (const tb of t.tables) { assert.ok(tb.groups.length > 0, tb.id + ' có nhóm chỉ số'); for (const g of tb.groups) for (const r of g.rows) { assert.ok(['good', 'stable', 'watch', 'bad', 'na'].includes(r.rating), r.code + ' ' + r.rating); assert.ok(r.note && r.ratingLabel); } }
+  // quy tắc: hệ số thanh toán < 1 là Yếu; thanh toán lãi vay trên 1,5 và đang tăng là Tốt; chỉ số không có chiều tốt/xấu là "chưa đánh giá"
+  assert.strictEqual(RT.rateOne({ id: 'current_ratio', better: 'up', last: { value: 0.8 }, prev: { value: 1.2 }, delta: -0.4, deltaPct: -0.33, favorable: false }).rating, 'bad');
+  assert.strictEqual(RT.rateOne({ id: 'interest_cover', better: 'up', last: { value: 3 }, prev: { value: 2 }, delta: 1, deltaPct: 0.5, favorable: true }).rating, 'good');
+  assert.strictEqual(RT.rateOne({ id: 'cum_cfo', better: 'none', last: { value: 5 }, prev: { value: 4 }, delta: 1, deltaPct: 0.25 }).rating, 'na');
+  const sd = path.join(dir, '05-analysis'); fs.mkdirSync(sd, { recursive: true });
+  const pre = runScript('05-analysis', 'pre', dir, sd); assert.strictEqual(pre.status, 0, pre.stderr); assert.match(pre.stdout, /3 BẢNG NHÓM CHỈ SỐ/);
+  const tj = JSON.parse(fs.readFileSync(path.join(sd, 'tables.json'), 'utf8')); assert.strictEqual(tj.tables.length, 3);
+  const any = tj.tables[0].groups[0].rows[0]; fs.writeFileSync(path.join(sd, 'result.md'), '# Tổng hợp\nChỉ số {' + any.code + '} ở kỳ cuối.');
+  const post = runScript('05-analysis', 'post', dir, sd); assert.strictEqual(post.status, 0, post.stderr + post.stdout); assert.doesNotMatch(fs.readFileSync(path.join(sd, 'result.md'), 'utf8'), /\{M\d+\}/);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test('Script chặng báo cáo: thiếu report.json → lỗi rõ ràng (chặng báo lỗi)', { skip: skipNoSample }, () => {
-  const dir = makeRunDir(), sd = path.join(dir, '06-investor-report'); fs.mkdirSync(sd, { recursive: true });
-  const post = runScript('06-investor-report', 'post', dir, sd); assert.notStrictEqual(post.status, 0); assert.match(post.stderr, /report\.json/); fs.rmSync(dir, { recursive: true, force: true });
+  const dir = makeRunDir(), sd = path.join(dir, '07-investor-report'); fs.mkdirSync(sd, { recursive: true });
+  const post = runScript('07-investor-report', 'post', dir, sd); assert.notStrictEqual(post.status, 0); assert.match(post.stderr, /report\.json/); fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test('Mỗi SKILL có đủ cấu trúc bắt buộc và evaluator.md với AC hợp lệ (≥5 AC, ≥3 critical)', () => {
-  const ids = ['01-company', '02-balance-sheet', '03-cash-flow', '04-pnl', '05-owner-report', '06-investor-report'];
+  const ids = ['01-balance-sheet', '02-pnl', '03-cash-flow', '04-company', '05-analysis', '06-owner-report', '07-investor-report'];
   for (const s of ids) {
     const d = path.join(ROOT, 'skills', s);
     for (const f of ['SKILL.md', 'references', 'assets', 'scripts']) assert.ok(fs.existsSync(path.join(d, f)), `${s}: thiếu ${f}`);
@@ -141,39 +157,61 @@ test('Evaluator: verdict do code quyết định từ AC critical', () => {
   assert.strictEqual(f.verdict, 'FAIL'); assert.deepStrictEqual(f.failedCritical, ['AC2']); assert.strictEqual(EV.parseVerdict('không phải json', AC).verdict, 'ERROR');
 });
 
-// ---- tích hợp: server MOCK, toàn luồng + nhánh chọn đối tượng ----
-test('Tích hợp (MOCK): tải 3 file → chọn bảng → sửa → chạy 4 chặng → dừng chờ chọn đối tượng → tạo 2 báo cáo lần lượt', { skip: skipNoSample, timeout: 120000 }, async () => {
+// ---- tích hợp: server MOCK, luồng 3 nhánh đọc → Review/Chốt → Company → Analysis → chọn đối tượng → 2 báo cáo ----
+test('Tích hợp (MOCK): 3 nhánh đọc song song → Review & Chốt từng chặng → Company → Analysis (3 bảng) → tạo 2 báo cáo (mẫu 1)', { skip: skipNoSample, timeout: 150000 }, async () => {
   const port = 6800 + Math.floor(Math.random() * 150);
   const srv = cp.spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: { ...process.env, PORT: String(port), BIE_MOCK: '1' }, stdio: 'ignore', cwd: ROOT });
   const B = `http://localhost:${port}`; const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const j = async (u, o) => { const r = await fetch(B + u, o); const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(u + ' ' + r.status + ' ' + (d.error || '')); return d; };
-  const post = (u, b) => j(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
+  const post = (u, b) => j(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) });
+  const until = async (pred, what) => { let r; for (let i = 0; i < 100; i++) { r = await j('/api/runs/' + runId); if (pred(r)) return r; await sleep(400); } throw new Error('Quá thời gian chờ: ' + what + ' — ' + JSON.stringify(r.stages.map((x) => x.status + '/' + (x.review || ''))) + ' ' + r.status + '/' + r.waitFor); };
   let runId;
   try {
     for (let i = 0; i < 40; i++) { try { await fetch(B + '/api/meta'); break; } catch { await sleep(250); } }
-    const meta = await j('/api/meta'); assert.strictEqual(meta.stages.length, 6); assert.strictEqual(meta.flowEnd, 3);
+    const meta = await j('/api/meta'); assert.strictEqual(meta.stages.length, 7); assert.strictEqual(meta.flowEnd, 4); assert.deepStrictEqual(meta.stages.slice(0, 3).map((x) => x.kind), ['bs', 'pnl', 'cf']);
     runId = (await post('/api/runs', {})).runId;
-    for (const k of ['bs', 'cf', 'pnl']) {
+    for (const kd of ['bs', 'cf', 'pnl']) {
       const fd = new FormData(); fd.append('file', new Blob([fs.readFileSync(SAMPLE)]), 'Financial Statements 1.xlsx');
-      const u = await j(`/api/runs/${runId}/fs/${k}/file`, { method: 'POST', body: fd }); assert.ok(u.needPick, 'file nhiều bảng phải bắt chọn');
-      await post(`/api/runs/${runId}/fs/${k}/select`, { candidateId: u.suggested });
+      const u = await j(`/api/runs/${runId}/fs/${kd}/file`, { method: 'POST', body: fd }); assert.ok(u.needPick, 'file nhiều bảng phải bắt chọn');
+      await post(`/api/runs/${runId}/fs/${kd}/select`, { candidateId: u.suggested });
     }
     const cf = await j(`/api/runs/${runId}/fs/cf`); assert.ok(cf.issues.some((i) => i.sev === 'error'));
     const c18 = cf.statement.periods.findIndex((p) => p.label === '2018'); cf.statement.rows[cf.keys.fx].values[c18] = 0;
     const fixed = await j(`/api/runs/${runId}/fs/cf`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ statement: cf.statement }) }); assert.strictEqual(fixed.errors, 0);
-    await assert.rejects(post(`/api/runs/${runId}/report`, { audience: 'owner', formats: ['pdf'] }), /4 chặng đầu/);
+    await assert.rejects(post(`/api/runs/${runId}/report`, { audience: 'owner', formats: ['pdf'] }), /chốt/);
     await post(`/api/runs/${runId}/start`, { company: { name: 'Công ty Test' }, gate: { enabled: false } });
-    let r; for (let i = 0; i < 80; i++) { r = await j('/api/runs/' + runId); if (r.status !== 'running' && r.status !== 'draft') break; await sleep(400); }
-    assert.strictEqual(r.status, 'waiting'); assert.strictEqual(r.waitFor, 'audience'); assert.deepStrictEqual(r.stages.map((s) => s.status), ['done', 'done', 'done', 'done', 'pending', 'pending']);
-    for (const [aud, idx, last] of [['owner', 4, false], ['investor', 5, true]]) {
+    // 1) 3 nhánh đọc xong → dừng chờ Review
+    let r = await until((x) => x.status === 'waiting' && x.waitFor === 'review', 'review 3 nhánh đọc');
+    assert.deepStrictEqual(r.stages.map((s) => s.status), ['done', 'done', 'done', 'pending', 'pending', 'pending', 'pending']); assert.ok(r.stages.slice(0, 3).every((s) => s.review === 'pending'));
+    // Chốt 2/3 chưa đủ để chạy Company Profile
+    await post(`/api/runs/${runId}/stages/0/confirm`); await post(`/api/runs/${runId}/stages/1/confirm`); await sleep(1500);
+    r = await j('/api/runs/' + runId); assert.strictEqual(r.stages[3].status, 'pending', 'chưa chốt đủ 3 nhánh thì Company chưa chạy');
+    await assert.rejects(post(`/api/runs/${runId}/stages/3/confirm`), /chưa chạy xong/);
+    // 2) chốt nốt → Company Profile chạy → Review
+    await post(`/api/runs/${runId}/stages/2/confirm`);
+    r = await until((x) => x.stages[3].status === 'done' && x.status === 'waiting' && x.waitFor === 'review', 'review Company'); assert.strictEqual(r.stages[4].status, 'pending');
+    // 3) chốt Company → Analysis chạy → có 3 bảng nhóm chỉ số
+    await post(`/api/runs/${runId}/stages/3/confirm`);
+    r = await until((x) => x.stages[4].status === 'done' && x.status === 'waiting', 'review Analysis');
+    const tj = await j(`/api/runs/${runId}/stages/05-analysis/tables.json`).catch(async () => JSON.parse(await (await fetch(`${B}/api/runs/${runId}/stages/05-analysis/tables.json`)).text()));
+    assert.deepStrictEqual(tj.tables.map((t) => t.id), ['bs', 'pnl', 'cf']);
+    await assert.rejects(post(`/api/runs/${runId}/report`, { audience: 'owner' }), /chốt/);
+    // Chạy lại một nhánh đọc → các chặng phụ thuộc bị đưa về chờ
+    await post(`/api/runs/${runId}/stages/1/rerun`, {});
+    r = await until((x) => x.stages[1].status === 'done' && x.status === 'waiting', 'chạy lại P&L'); assert.deepStrictEqual(r.stages.map((s) => s.status), ['done', 'done', 'done', 'pending', 'pending', 'pending', 'pending']);
+    await post(`/api/runs/${runId}/stages/1/confirm`);
+    r = await until((x) => x.stages[3].status === 'done' && x.waitFor === 'review', 'Company sau khi chạy lại'); await post(`/api/runs/${runId}/stages/3/confirm`);
+    r = await until((x) => x.stages[4].status === 'done' && x.waitFor === 'review', 'Analysis sau khi chạy lại'); await post(`/api/runs/${runId}/stages/4/confirm`);
+    r = await j('/api/runs/' + runId); assert.strictEqual(r.status, 'waiting'); assert.strictEqual(r.waitFor, 'audience');
+    // 4) tách 2 báo cáo, chỉ dùng mẫu 1
+    for (const [aud, idx, last] of [['owner', 5, false], ['investor', 6, true]]) {
       await post(`/api/runs/${runId}/report`, { audience: aud });
       for (let i = 0; i < 80; i++) { r = await j('/api/runs/' + runId); if (r.status !== 'running') break; await sleep(500); }
-      assert.strictEqual(r.stages[idx].status, 'done', r.stages[idx].error); assert.strictEqual(r.status, last ? 'done' : 'waiting');
-      assert.strictEqual(r.reports[aud].status, 'ready'); assert.strictEqual(r.reports[aud].theme, 'navy');
-      const pvw = await fetch(`${B}/api/runs/${runId}/report/${aud}/preview?theme=sun&pages=3`); assert.strictEqual(pvw.status, 200); assert.match(await pvw.text(), /t-sun/);
-      assert.strictEqual((await fetch(`${B}/api/report-templates/noir/image`)).status, 200);
-      const exp = await post(`/api/runs/${runId}/report/${aud}/export`, { theme: 'sun', formats: ['pptx'] }); assert.ok(exp.files.some((f) => /\.pptx$/.test(f)));
-      r = await j('/api/runs/' + runId); assert.strictEqual(r.reports[aud].status, 'done'); assert.strictEqual(r.reports[aud].theme, 'sun'); assert.ok(r.stages[idx].files.some((f) => /\.pptx$/.test(f)));
+      assert.strictEqual(r.stages[idx].status, 'done', r.stages[idx].error); assert.strictEqual(r.status, last ? 'done' : 'waiting'); assert.strictEqual(r.reports[aud].status, 'ready');
+      const pvw = await fetch(`${B}/api/runs/${runId}/report/${aud}/preview?pages=3`); assert.strictEqual(pvw.status, 200); assert.match(await pvw.text(), /--cv:#12294B/);
+      assert.strictEqual((await fetch(`${B}/api/report-templates`)).status, 404, 'không còn chọn mẫu');
+      const exp = await post(`/api/runs/${runId}/report/${aud}/export`, { formats: ['pptx'] }); assert.ok(exp.files.some((f) => /\.pptx$/.test(f)));
+      r = await j('/api/runs/' + runId); assert.strictEqual(r.reports[aud].status, 'done'); assert.ok(r.stages[idx].files.some((f) => /\.pptx$/.test(f)));
     }
   } finally { srv.kill(); await sleep(1000); if (runId) { try { fs.rmSync(path.join(ROOT, 'output', runId), { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } catch {} } }
 });

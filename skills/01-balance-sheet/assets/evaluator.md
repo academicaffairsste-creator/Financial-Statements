@@ -1,4 +1,4 @@
-# Evaluator — Chặng 2 · Balance Sheet
+# Evaluator — Nhánh đọc · Balance Sheet
 
 Một lượt model ĐỘC LẬP (chỉ đọc) chấm `result.md`. `[C]` = critical (trượt → FAIL, chạy lại tối đa 2 lần); không có `[C]` = minor.
 
@@ -9,5 +9,5 @@ Một lượt model ĐỘC LẬP (chỉ đọc) chấm `result.md`. `[C]` = crit
 - AC4 [C] Lỗi/cảnh báo dữ liệu còn lại (nếu có) được nêu ở mục 1 và các kết luận bị ảnh hưởng gắn nhãn [Dữ liệu chưa chắc chắn]; không im lặng bỏ qua.
 - AC5 [C] Không bịa chỉ số "chưa tính được"; không nhận tương quan là nhân quả; không khuyến nghị mua/bán.
 - AC6 Mỗi nhận định theo mẫu Con số → Ý nghĩa → Hệ quả; có so sánh theo thời gian trước khi so ngưỡng.
-- AC7 Có mục "Cần đối chiếu ở Cash Flow / P&L" và liên hệ Q# ở hồ sơ công ty nếu có.
+- AC7 Có mục "Cần đối chiếu ở Cash Flow / P&L" (không đoán số của báo cáo kia).
 <!-- AC-END -->

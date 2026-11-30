@@ -5,7 +5,7 @@ description: Tiếp nhận thông tin doanh nghiệp (form + file mô tả) và 
 knowledge: fs-reading
 ---
 
-# SKILL: Thông tin công ty (Chặng 1)
+# SKILL: Thông tin công ty (Chạy sau 3 nhánh đọc báo cáo)
 
 ## Mục đích
 Biến thông tin rời rạc người dùng nhập (tên, ngành, mô tả, điều chủ doanh nghiệp / nhà đầu tư muốn biết, dữ liệu đã nạp) thành **một hồ sơ Markdown logic, dùng lại được**. Chặng này **không phân tích số liệu** — chỉ dựng bối cảnh và bộ câu hỏi để các chặng sau trả lời.
@@ -21,7 +21,7 @@ Kết quả: `result.md` (script lưu thêm bản `company-profile.md`).
 
 ## Đầu vào (có trong prompt)
 - Form thông tin công ty + nội dung file mô tả (nếu có).
-- Danh sách 3 báo cáo đã nạp (kỳ, đơn vị, có sửa tay hay không).
+- Danh sách 3 báo cáo đã nạp (kỳ, đơn vị, có sửa tay hay không) và **kết quả đã chốt của 3 nhánh đọc** (Balance Sheet, P&L, Cash Flow) — dùng để đặt Mục tiêu / Câu hỏi cho sát dữ liệu thật, không chép lại số.
 
 ## Quy trình
 1. Đọc hết thông tin; chỉ ghi nhận sự kiện, con số, tên riêng **thật sự có** trong đầu vào.

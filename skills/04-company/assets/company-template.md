@@ -34,4 +34,4 @@
 - `[Thiếu thông tin]` …
 
 ## 7. Lưu ý cho các chặng sau
-(Những điều chặng Balance Sheet / Cash Flow / P&L / báo cáo cần đặc biệt để ý, ví dụ: ngành nặng tài sản; dữ liệu đã sửa tay; thiếu giá cổ phiếu.)
+(Những điều chặng Analysis và 2 báo cáo cần đặc biệt để ý, ví dụ: ngành nặng tài sản; dữ liệu đã sửa tay; thiếu giá cổ phiếu.)
