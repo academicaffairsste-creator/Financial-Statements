@@ -13,15 +13,6 @@ let META = { stages: [], models: [] };
 let poll = null;
 const stopPoll = () => { clearInterval(poll); poll = null; };
 
-// ---- Form state (giữ khi chuyển trang) ----
-const S = {
-  runId: null, profile: null, sheet: 0,
-  form: { requirement: '', metrics: [], dimensions: [], audience: { position: '', title: '', seniority: '', degree: '' }, context: '' },
-  models: ['sonnet', 'sonnet', 'sonnet', 'sonnet', 'sonnet', 'sonnet'],
-};
-
-// ---- Theme ----
-
 // ---- Meter (token + context window) ----
 function setMeter(t) {
   if (!t || !t.total) { $('#m-tok').textContent = '0'; $('#m-fill').style.width = '0'; $('#m-ctx').textContent = 'Ctx —'; $('#meter').title = 'Token của lần chạy đang xem'; return; }
@@ -54,23 +45,6 @@ function md(src) {
   }
   closeList(); flushTbl();
   return out.replace(/\u0000(\d+)\u0000/g, (_, i) => blocks[i]);
-}
-
-// ---- Tag input (multi-select + free text) ----
-function tagInput(host, key, suggestions) {
-  const list = S.form[key];
-  const draw = () => {
-    host.innerHTML = `<div class="tags">${list.map((t, i) => `<span class="t">${esc(t)}<button data-i="${i}" title="Xóa">×</button></span>`).join('')}<input type="text" placeholder="${list.length ? '' : 'Chọn gợi ý bên dưới hoặc gõ rồi Enter'}"></div>
-      <div class="sug">${suggestions.filter((s) => !list.includes(s)).map((s) => `<button type="button" data-s="${esc(s)}">+ ${esc(s)}</button>`).join('')}</div>`;
-    const inp = $('input', host);
-    host.onclick = (e) => { if (e.target.closest('.tags') && e.target.tagName !== 'BUTTON') inp.focus(); };
-    const add = (v) => { v = v.trim(); if (v && !list.includes(v)) { list.push(v); draw(); $('input', host).focus(); } };
-    inp.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add(inp.value); } else if (e.key === 'Backspace' && !inp.value && list.length) { list.pop(); draw(); $('input', host).focus(); } };
-    inp.onblur = () => { if (inp.value.trim()) add(inp.value); };
-    host.querySelectorAll('.t button').forEach((b) => (b.onclick = () => { list.splice(+b.dataset.i, 1); draw(); }));
-    host.querySelectorAll('.sug button').forEach((b) => (b.onclick = () => add(b.dataset.s)));
-  };
-  draw();
 }
 
 const modelOptions = (sel) => META.models.map((m) => `<option value="${m.id}" ${m.id === sel ? 'selected' : ''}>${esc(m.label)}</option>`).join('');
@@ -279,7 +253,6 @@ async function vHistory() {
 // ---- Trạng thái SKILL (thiếu SKILL → chặng tương ứng không chạy được) ----
 window.SK = [];
 function skMissing() { return (window.SK || []).filter((x) => !x.ok); }
-function skNote(list) { return 'Đang thiếu SKILL: ' + list.map((x) => x.name + ' (' + x.reason + ')').join(', ') + ' — chặng tương ứng không chạy được.'; }
 function drawSkillBar() {
   const bar = document.getElementById('skill-bar'); if (!bar) return;
   const m = skMissing(); bar.hidden = !m.length; if (!m.length) { bar.innerHTML = ''; return; }

@@ -40,7 +40,6 @@ const MOCK = process.env.BIE_MOCK === '1';
 const CLAUDE = require('./lib/claude-cli.js');   // tìm & gọi Claude Code CLI (PATH, thư mục mặc định, tiện ích VS Code…)
 const FS_ = require('./lib/fs-store.js');
 const FP = require('./lib/fs-parse.js');
-const FC = require('./lib/fs-calc.js');
 const DOC = require('./lib/doc-read.js');
 const FR = require('./lib/fs-report.js');
 let LISTEN_PORT = Number(PORT);   // cổng thật sự đang nghe (có thể khác PORT nếu cổng bận)
@@ -796,22 +795,9 @@ app.get('/api/runs/:id/stages/:sid/*', (req, res) => {
   if (!p.startsWith(base) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) return res.sendStatus(404);
   if (req.query.download) return res.download(p);
   if (req.query.inline && /\.(pdf|html)$/i.test(p)) return res.sendFile(p);   // xem PDF / HTML ngay trên trang (iframe)
-  if (!TEXT_EXT.test(p) && !/\.(pbip|pbir|pbism|platform)$/i.test(p)) return res.status(415).type('text/plain').send('(file nhị phân — hãy dùng nút tải xuống)');
+  if (!TEXT_EXT.test(p)) return res.status(415).type('text/plain').send('(file nhị phân — hãy dùng nút tải xuống)');
   res.type('text/plain').send(rd(p));
 });
-// Tải cả thư mục của một chặng dưới dạng .zip (ví dụ project PBIP)
-app.get('/api/runs/:id/zip/:sid', (req, res) => {
-  const { id, sid } = req.params;
-  if (!safeId(id) || !safeId(sid)) return res.sendStatus(400);
-  const base = path.join(runDir(id), sid);
-  if (!fs.existsSync(base)) return res.sendStatus(404);
-  const sub = req.query.dir ? cleanRel(req.query.dir) : '';
-  const root = sub ? path.join(base, sub) : base;
-  if (!root.startsWith(base) || !fs.existsSync(root)) return res.sendStatus(404);
-  const z = new AdmZip(); z.addLocalFolder(root, sub ? path.basename(root) : sid);
-  res.set({ 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${(sub ? path.basename(root) : sid)}.zip"` }).send(z.toBuffer());
-});
-
 // Cổng đang bị dùng (vd. một bản BIE khác trên máy này) → tự chọn cổng trống kế tiếp thay vì báo lỗi khó hiểu
 function listenOn(port, tries) {
   const srv = app.listen(port, () => {

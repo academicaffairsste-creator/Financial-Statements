@@ -22,7 +22,6 @@ const fsize = (n) => (n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) 
 const REQ = '<span class="req" title="Bắt buộc">*</span>';
 const num = (v) => (typeof v === 'number' ? v.toLocaleString('vi-VN', { maximumFractionDigits: 4 }) : v && typeof v === 'object' ? v.raw : '');
 async function ensureRun() { if (!A.runId) A.runId = (await (await api('/api/runs', { method: 'POST' })).json()).runId; return A.runId; }
-const sevCls = { error: 'err', warn: 'warn', info: 'info' };
 
 // ---------- trạng thái từng bước ----------
 const kStat = (k) => { const f = A.fs[k]; if (!f || !f.st) return 'todo'; const e = f.issues.filter((i) => i.sev === 'error').length; return e ? 'bad' : f.issues.some((i) => i.sev === 'warn') ? 'warn' : 'ok'; };
