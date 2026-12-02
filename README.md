@@ -64,8 +64,9 @@ Chi tiết ở [knowledge-base/rulesets/fs-formulas.md](knowledge-base/rulesets/
 
 - Chủ doanh nghiệp: tóm tắt điều hành (4–6 thẻ KPI), an toàn tài chính, dòng tiền, vốn lưu động, **hành động ưu tiên**.
 - Nhà đầu tư: sinh lời & DuPont, chất lượng lợi nhuận, cấu trúc vốn, **luận điểm + rủi ro**, định giá nếu có.
-- **Một mẫu duy nhất**: `Image/report template/template 1.jpg` (Navy & Mint) — màu lấy đúng từ template.
-- Sau khi tạo nội dung, màn hình **Review & export** cho phép xem trước **2–4 trang** (bìa, tóm tắt, mục đầu, hành động), chọn PDF / PowerPoint rồi bấm **Export**.
+- **Chủ doanh nghiệp**: mẫu `Image/report template/template 1.jpg` (Navy & Mint, A4).
+- **Nhà đầu tư**: bộ slide 16:9 theo bố cục `documents/Red Modern Financial Annual Report Presentation.pdf`, màu của web, font Quicksand, biểu đồ IBCS (cầu nối tiền và vốn chủ thay cho biểu đồ tròn), không giới hạn số trang — bìa, hồ sơ công ty, P&L, Cash Flow, Balance Sheet, DuPont, 3 bảng nhóm chỉ số, luận điểm, rủi ro, phụ lục chỉ số.
+- Sau khi tạo nội dung, màn hình **Review & export** cho phép xem trước **2–4 trang** (nút "Open full preview" mở toàn bộ), chọn PDF / PowerPoint rồi bấm **Export**.
 - Biểu đồ theo **IBCS** (không trục Y, nhãn trực tiếp, gốc 0, ≤4 phân đoạn) tô theo màu của mẫu. File: `Bao-cao-Chu-doanh-nghiep.(pdf|pptx|html)`, `Bao-cao-Nha-dau-tu.(pdf|pptx|html)` trong `output/<run-id>/06-…` và `07-…`.
 
 ## Cấu trúc thư mục
@@ -79,6 +80,7 @@ lib/
   fs-tokens.js               thay token {M#} bằng số thật
   fs-store.js                lưu/nạp dữ liệu 3 báo cáo của một lần chạy
   fs-stage.js  fs-report.js  pre/post dùng chung; dựng HTML, PDF (Edge/Chrome), PowerPoint (pptxgenjs)
+  fs-deck.js   bộ slide 16:9 cho báo cáo Nhà đầu tư
   evaluator.js               Evaluator độc lập (cổng kiểm chứng)
   claude-cli.js  updater.js  gọi Claude CLI; tự cập nhật từ GitHub
 skills/                      01-balance-sheet · 02-pnl · 03-cash-flow · 04-company · 05-analysis · 06-owner-report · 07-investor-report

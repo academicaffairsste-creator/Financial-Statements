@@ -2,27 +2,48 @@
   "audience": "investor",
   "title": "Báo cáo tài chính dành cho Nhà đầu tư",
   "subtitle": "Tên công ty — kỳ 2015–2019",
-  "headline": "ROE kỳ cuối {M30} chủ yếu đến từ đòn bẩy; chất lượng lợi nhuận cần theo dõi qua dòng tiền.",
+  "headline": "ROE kỳ cuối {M16} chủ yếu đến từ đòn bẩy; chất lượng lợi nhuận cần theo dõi qua dòng tiền.",
   "kpis": [
-    { "code": "M30", "note": "ROE theo DuPont 3 bước" },
-    { "code": "M17", "note": "Vay (ngắn + dài hạn) / vốn chủ sở hữu" }
+    { "code": "M16", "note": "ROE (lãi sau thuế / vốn chủ bình quân)" },
+    { "code": "M11", "note": "Vay (ngắn + dài hạn) / vốn chủ sở hữu" }
+  ],
+  "profile": [
+    "Doanh nghiệp hoạt động trong ngành … (theo hồ sơ công ty); nguồn thu chính đến từ …",
+    "Quy mô tài sản kỳ cuối {bs.ta}, vốn chủ sở hữu {bs.eq}."
+  ],
+  "purpose": [
+    { "title": "Sinh lời trên vốn", "text": "ROE, ROA và nguồn gốc lợi nhuận qua DuPont." },
+    { "title": "Chất lượng & dòng tiền", "text": "Lợi nhuận có chuyển thành tiền không: CFO, FCF, dồn tích." },
+    { "title": "Rủi ro & cấu trúc vốn", "text": "Khả năng trả nợ, thanh khoản và điều cần theo dõi." }
+  ],
+  "statements": {
+    "pnl": { "message": "Doanh số thuần {pnl.nrev}, lãi sau thuế {pnl.ni} trong kỳ cuối.", "detail": "Biên gộp {M12} và biên ròng {M14} cùng giảm so với kỳ trước.", "bullets": ["Tăng trưởng doanh số {M26}."] },
+    "cf": { "message": "CFO {cf.cfo} đủ bù CFI {cf.cfi}; tiền cuối kỳ {cf.end}.", "detail": "FCF {M20} dương liên tục.", "bullets": ["CFO / lãi sau thuế {M22}."] },
+    "bs": { "message": "Hệ số nợ {M9} giảm so với {M9:prev} kỳ trước.", "detail": "Thanh toán hiện hành {M2} còn dưới 1,0x.", "bullets": ["Vay / vốn chủ {M11}."] },
+    "equity": { "message": "Vốn chủ tăng chủ yếu nhờ lợi nhuận giữ lại.", "bullets": [] },
+    "dupont": { "message": "ROE {M38} đến chủ yếu từ vòng quay tài sản {M36}.", "bullets": ["Đòn bẩy {M37} giảm dần."] }
+  },
+  "theses": [
+    { "title": "Sinh lời ổn định", "text": "ROE {M16} duy trì nhiều kỳ; luận điểm sai nếu biên ròng {M14} tiếp tục giảm.", "codes": ["M16", "M14"] },
+    { "title": "Lợi nhuận ra tiền", "text": "CFO / lãi sau thuế {M22} > 1.", "codes": ["M22"] },
+    { "title": "Đòn bẩy giảm", "text": "Vay / vốn chủ {M11} giảm so với kỳ trước.", "codes": ["M11"] }
   ],
   "sections": [
     {
-      "title": "Sinh lời và DuPont",
-      "message": "ROE {M30} so với {M30:prev} kỳ trước; vòng quay tài sản và đòn bẩy là hai động lực chính.",
-      "chart": "dupont_roe",
-      "bullets": ["Biên ròng {M28}.", "Đòn bẩy (equity multiplier) {M29}."]
+      "title": "Tăng trưởng",
+      "message": "Doanh số thuần thay đổi {M26} so với kỳ trước.",
+      "chart": "growth",
+      "bullets": ["Tăng trưởng lãi {M27}."]
     },
     {
-      "title": "Cấu trúc vốn",
-      "message": "Tỷ trọng vốn chủ sở hữu thay đổi qua các kỳ.",
-      "chart": "funding_struct",
-      "bullets": ["Vay / vốn chủ sở hữu {M17}."]
+      "title": "Vốn lưu động",
+      "message": "Kỳ thu tiền {M5}.",
+      "chart": "turnover_days",
+      "bullets": ["Số ngày tồn kho {M7}."]
     }
   ],
   "risks": [
-    { "text": "Phụ thuộc đòn bẩy để duy trì ROE", "level": "medium", "codes": ["M17"] }
+    { "text": "Phụ thuộc đòn bẩy để duy trì ROE", "level": "medium", "codes": ["M11"] }
   ],
   "actions": [
     { "text": "Theo dõi khả năng thanh toán lãi vay", "why": "Hệ số thanh toán lãi vay {M3}", "priority": "1" }

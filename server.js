@@ -407,6 +407,11 @@ function mockStage(run, i) {
     actions: [{ text: '(MOCK) Theo dõi chặt dòng tiền', why: 'Đảm bảo thanh khoản', priority: '1' }],
     assumptions: ['(MOCK) Số liệu lấy từ file người dùng nhập.'],
   };
+  if (st.audience === 'investor') Object.assign(rep, {
+    profile: [`(MOCK) ${c.name || 'Công ty'} — ngành ${c.industry || '[Giả định]'}; tổng tài sản kỳ cuối {bs.ta}.`],
+    statements: { pnl: { message: '(MOCK) Doanh số thuần {pnl.nrev}, lãi sau thuế {pnl.ni}.' }, cf: { message: '(MOCK) CFO kỳ cuối {cf.cfo}.' }, bs: { message: `(MOCK) Hệ số nợ {${cd('debt_ratio') || 'M1'}}.` } },
+    theses: [{ title: '(MOCK) Sinh lời', text: `ROE {${pick[0] || 'M1'}}.`, codes: [pick[0]].filter(Boolean) }],
+  });
   return `# Báo cáo ${AUDIENCE_NAME[st.audience]} (MOCK)\n\nNội dung chi tiết nằm trong report.json; script dựng file PDF/PowerPoint.\n\n<<<FILE: report.json>>>\n${JSON.stringify(rep, null, 2)}\n<<<END FILE>>>\n`;
 }
 // ---------- Script hooks (scripts/pre.js, scripts/post.js trong thư mục SKILL) ----------

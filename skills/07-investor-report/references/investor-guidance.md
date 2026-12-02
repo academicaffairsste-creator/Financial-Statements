@@ -3,7 +3,7 @@
 ## Người đọc
 Người đánh giá chất lượng doanh nghiệp để quyết định đầu tư. Cần: *sinh lời trên vốn – chất lượng – rủi ro – định giá (nếu có)*, khách quan, có bằng chứng.
 
-## Thứ tự nội dung (gợi ý)
+## Thứ tự nội dung (bộ slide do script dựng — bạn viết lời cho từng trang)
 1. **Tóm tắt điều hành**: luận điểm chính + 4–6 KPI (ROE, ROA, biên ròng, vay/vốn chủ, FCF/CFO, tăng trưởng lãi).
 2. **Sinh lời & DuPont**: ROE đến từ đâu (biên / vòng quay / đòn bẩy)? Bền vững không? (`dupont_roe`)
 3. **Chất lượng lợi nhuận**: CFO so với lãi (`cash_conversion`), dồn tích (`accruals`), thu nhập bất thường.
@@ -21,4 +21,4 @@ Người đánh giá chất lượng doanh nghiệp để quyết định đầu
 | Thiếu | Tốt |
 |---|---|
 | "Theo dõi nợ" | "Theo dõi tỷ trọng nợ ngắn hạn và thanh toán lãi vay — {M3} đang sát ngưỡng thận trọng" |
-| "Lợi nhuận tốt" | "ROE {M30} chủ yếu nhờ đòn bẩy {M33}, không phải biên — bền vững phụ thuộc chi phí vay" |
+| "Lợi nhuận tốt" | "ROE {M38} chủ yếu nhờ đòn bẩy {M37}, không phải biên — bền vững phụ thuộc chi phí vay" |

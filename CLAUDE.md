@@ -12,7 +12,7 @@ Input (3 file) ─┼─► 2 P&L ───────────┼─► 4 C
 ```
 - **Mỗi chặng trong luồng có màn hình Review**: chạy xong thì dừng, người dùng xem kết quả và bấm **Chốt** thì chặng kế tiếp mới chạy. Ba nhánh đọc (1–3) chạy song song; Company Profile chỉ chạy khi cả 3 đã chốt; Analysis chỉ chạy khi Company Profile đã chốt.
 - **Analysis** kết các insight đã chốt của 3 nhánh thành **3 bảng nhóm chỉ số** (Balance Sheet · P&L · Cash Flow) chấm Tốt / Ổn định / Cần theo dõi / Yếu **bằng code** (`lib/fs-rate.js`). Model chỉ giải thích, không đổi mức chấm.
-- Sau khi Analysis được chốt, luồng **dừng**; người dùng chọn tạo báo cáo cho ai (và định dạng), xong có thể tạo tiếp báo cáo còn lại. **Báo cáo chỉ dùng một mẫu: `Image/report template/template 1.jpg` (Navy & Mint).**
+- Sau khi Analysis được chốt, luồng **dừng**; người dùng chọn tạo báo cáo cho ai (và định dạng), xong có thể tạo tiếp báo cáo còn lại. **Mẫu báo cáo:** *Chủ doanh nghiệp* dùng `Image/report template/template 1.jpg` (Navy & Mint, A4). *Nhà đầu tư* là bộ slide 16:9 theo bố cục `documents/Red Modern Financial Annual Report Presentation.pdf` nhưng **dùng màu của web** (burgundy `#75162D` · gold `#C9A24A` · kem), font Quicksand, biểu đồ IBCS, **không giới hạn số trang** (càng chi tiết càng tốt; bảng dài tự tách trang).
 
 ## Quy định chung
 - Trả lời bằng **tiếng Việt**; thuật ngữ chuyên ngành (ROE, ROA, DuPont, FCF, CFO, EBIT, common-size…) giữ nguyên tiếng Anh. Tên báo cáo: *Balance Sheet, Cash Flow, P&L*.
@@ -61,6 +61,7 @@ Mỗi báo cáo (Balance Sheet, Cash Flow, P&L) là một **SKILL độc lập**
 - `lib/fs-rate.js` — chấm Tốt / Ổn định / Cần theo dõi / Yếu cho từng chỉ số và gom thành 3 bảng (chặng Analysis)
 - `lib/fs-tokens.js` — thay token `{M#}` bằng số thật
 - `lib/fs-stage.js` / `lib/fs-report.js` — logic pre/post dùng chung cho SKILL; dựng PDF (Edge/Chrome headless) và PowerPoint (pptxgenjs)
+- `lib/fs-deck.js` — bộ slide 16:9 cho báo cáo Nhà đầu tư (HTML/PDF + PowerPoint cùng bố cục)
 - `lib/evaluator.js` + `skills/<chặng>/assets/evaluator.md` — tiêu chí nghiệm thu (AC) cho Evaluator độc lập; sinh kết quả sao cho đạt các AC này
 - `lib/updater.js` + `update.ps1` + `install.ps1` — cài một dòng lệnh, phát hiện bản mới trên GitHub và tự cập nhật
 - `knowledge-base/rulesets/` — `fs-formulas.md`, `fs-reading.md`, `fs-ibcs.md` nạp theo `knowledge:` trong SKILL
