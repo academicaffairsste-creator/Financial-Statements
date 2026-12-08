@@ -408,6 +408,8 @@ function mockStage(run, i) {
     assumptions: ['(MOCK) Số liệu lấy từ file người dùng nhập.'],
   };
   if (st.audience === 'investor') Object.assign(rep, {
+    letter: { quote: '(MOCK) Thông điệp chính cho nhà đầu tư.', paragraphs: ['(MOCK) Tổng tài sản kỳ cuối {bs.ta}.'] },
+    conclusion: ['(MOCK) Kết luận chung.'],
     profile: [`(MOCK) ${c.name || 'Công ty'} — ngành ${c.industry || '[Giả định]'}; tổng tài sản kỳ cuối {bs.ta}.`],
     statements: { pnl: { message: '(MOCK) Doanh số thuần {pnl.nrev}, lãi sau thuế {pnl.ni}.' }, cf: { message: '(MOCK) CFO kỳ cuối {cf.cfo}.' }, bs: { message: `(MOCK) Hệ số nợ {${cd('debt_ratio') || 'M1'}}.` } },
     theses: [{ title: '(MOCK) Sinh lời', text: `ROE {${pick[0] || 'M1'}}.`, codes: [pick[0]].filter(Boolean) }],

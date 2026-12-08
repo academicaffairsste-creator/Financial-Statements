@@ -63,7 +63,7 @@ function openAudienceModal(r, opt = {}) {
 }
 window.openAudienceModal = openAudienceModal;
 
-// ---------- Xem trước 2–4 trang (Owner: mẫu 1 Navy & Mint · Investor: bộ slide 16:9 màu web), xuất PDF / PowerPoint ----------
+// ---------- Xem trước 2–4 trang (Owner: mẫu 1 Navy & Mint · Investor: mẫu 2, PDF dọc + slide 16:9), xuất PDF / PowerPoint ----------
 async function openReviewModal(r, aud, opt = {}) {
   closeModal();
   const idx = AUD_INFO[aud].idx, st = r.stages[idx], rp = (r.reports || {})[aud] || {};
@@ -79,7 +79,7 @@ async function openReviewModal(r, aud, opt = {}) {
   const frame = $('#rv-frame', bg), out = $('#rv-out', bg);
   const load = () => {
     frame.classList.add('loading'); frame.src = `/api/runs/${r.id}/report/${aud}/preview?pages=${pages}&t=${Date.now()}`;
-    $('#rv-newtab', bg).href = `/api/runs/${r.id}/report/${aud}/preview?pages=all`; $('#rv-cap', bg).textContent = `${aud === 'investor' ? 'Investor deck 16:9 · FinLens colors' : 'Navy & Mint template'} · first ${pages} pages`;
+    $('#rv-newtab', bg).href = `/api/runs/${r.id}/report/${aud}/preview?pages=all`; $('#rv-cap', bg).textContent = `${aud === 'investor' ? 'Noir & Orange template · A4 document (PowerPoint is a 16:9 deck)' : 'Navy & Mint template'} · first ${pages} pages`;
   };
   const drawPages = () => {
     $('#rv-pg', bg).innerHTML = [2, 3, 4].map((n) => `<button type="button" class="${n === pages ? 'on' : ''}" data-n="${n}">${n} pages</button>`).join('');

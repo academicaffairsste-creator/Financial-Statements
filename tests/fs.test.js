@@ -118,7 +118,7 @@ test('Chặng báo cáo: post chốt nội dung (số lấy từ code); chỉ d�
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('Báo cáo Nhà đầu tư: bộ slide 16:9 màu web, đủ trang 3 báo cáo, bảng dài tự tách trang, xuất PPTX', { skip: skipNoSample }, async () => {
+test('Báo cáo Nhà đầu tư: mẫu 2, tài liệu A4 dọc đủ chương và lời chi tiết, PowerPoint 16:9', { skip: skipNoSample }, async () => {
   const dir = makeRunDir(), sd = path.join(dir, '07-investor-report'); fs.mkdirSync(sd, { recursive: true });
   assert.strictEqual(runScript('07-investor-report', 'pre', dir, sd).status, 0);
   const m = JSON.parse(fs.readFileSync(path.join(sd, 'metrics.json'), 'utf8')); const cd = (id) => m.ratios.find((r) => r.id === id).code;
@@ -128,13 +128,12 @@ test('Báo cáo Nhà đầu tư: bộ slide 16:9 màu web, đủ trang 3 báo c�
   fs.writeFileSync(path.join(sd, 'result.md'), '# ok');
   assert.strictEqual(runScript('07-investor-report', 'post', dir, sd).status, 0);
   const FR = require('../lib/fs-report.js');
-  const full = FR.previewHtml(dir, sd, 'investor', 'all'); const n = (full.match(/<section class="sl/g) || []).length;
-  assert.ok(n >= 20, 'bộ slide chi tiết, không giới hạn 2–4 trang: ' + n);
-  assert.match(full, /size:1280px 720px/); assert.match(full, /#75162D/); assert.match(full, /Quicksand/); assert.doesNotMatch(full, /#12294B/, 'dùng màu web, không dùng màu template');
-  for (const t of ['Hồ sơ công ty', 'Cầu nối tiền', 'Cầu nối vốn chủ', 'ROE theo DuPont', 'Nhóm chỉ số 2 · P&amp;L (tiếp)', 'Luận điểm đầu tư', 'Phụ lục — Chỉ số và công thức (tiếp)']) assert.ok(full.includes(t), 'thiếu trang: ' + t);
-  assert.doesNotMatch(full, /\{(M\d+|bs\.|pnl\.|cf\.)/, 'token đã được thay số');
-  assert.strictEqual((FR.previewHtml(dir, sd, 'investor', 3).match(/<section class="sl/g) || []).length, 3);
-  const ex = await FR.exportReport(dir, sd, 'investor', ['pptx']); assert.deepStrictEqual(ex.errors, []); assert.strictEqual(ex.slides, n);
+  const full = FR.previewHtml(dir, sd, 'investor', 'all');
+  assert.match(full, /size:A4/); assert.match(full, /#E8731F/); assert.match(full, /Quicksand/); assert.doesNotMatch(full, /#75162D/);
+  for (const t of ['Thông điệp', 'Mục lục', 'Tổng quan doanh nghiệp', 'Cầu nối tiền', 'Cầu nối vốn chủ', 'Thành phần DuPont', 'Chỉ số và lý do chấm', 'Luận điểm', 'Chỉ số và công thức', 'paginate(0)']) assert.ok(full.includes(t), 'thiếu: ' + t);
+  assert.doesNotMatch(full.split('<script>')[0], /\{(M\d+|bs\.|pnl\.|cf\.)/, 'token đã được thay số');
+  assert.ok(FR.previewHtml(dir, sd, 'investor', 3).includes('paginate(3)'));
+  const ex = await FR.exportReport(dir, sd, 'investor', ['pptx']); assert.deepStrictEqual(ex.errors, []); assert.ok(ex.slides >= 20, 'bộ slide đủ chi tiết: ' + ex.slides);
   assert.ok(fs.existsSync(path.join(sd, 'Bao-cao-Nha-dau-tu.pptx')));
   fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -224,12 +223,12 @@ test('Tích hợp (MOCK): 3 nhánh đọc song song → Review & Chốt từng c
     r = await until((x) => x.stages[3].status === 'done' && x.waitFor === 'review', 'Company sau khi chạy lại'); await post(`/api/runs/${runId}/stages/3/confirm`);
     r = await until((x) => x.stages[4].status === 'done' && x.waitFor === 'review', 'Analysis sau khi chạy lại'); await post(`/api/runs/${runId}/stages/4/confirm`);
     r = await j('/api/runs/' + runId); assert.strictEqual(r.status, 'waiting'); assert.strictEqual(r.waitFor, 'audience');
-    // 4) tách 2 báo cáo: Owner = mẫu 1 (Navy & Mint, A4); Investor = bộ slide 16:9 màu web
+    // 4) tách 2 báo cáo: Owner = mẫu 1 (Navy & Mint, A4); Investor = mẫu 2 (PDF dọc, slide 16:9)
     for (const [aud, idx, last] of [['owner', 5, false], ['investor', 6, true]]) {
       await post(`/api/runs/${runId}/report`, { audience: aud });
       for (let i = 0; i < 80; i++) { r = await j('/api/runs/' + runId); if (r.status !== 'running') break; await sleep(500); }
       assert.strictEqual(r.stages[idx].status, 'done', r.stages[idx].error); assert.strictEqual(r.status, last ? 'done' : 'waiting'); assert.strictEqual(r.reports[aud].status, 'ready');
-      const pvw = await fetch(`${B}/api/runs/${runId}/report/${aud}/preview?pages=3`); assert.strictEqual(pvw.status, 200); assert.match(await pvw.text(), aud === 'owner' ? /--cv:#12294B/ : /size:1280px 720px/);
+      const pvw = await fetch(`${B}/api/runs/${runId}/report/${aud}/preview?pages=3`); assert.strictEqual(pvw.status, 200); assert.match(await pvw.text(), aud === 'owner' ? /--cv:#12294B/ : /#E8731F/);
       assert.strictEqual((await fetch(`${B}/api/report-templates`)).status, 404, 'không còn chọn mẫu');
       const exp = await post(`/api/runs/${runId}/report/${aud}/export`, { formats: ['pptx'] }); assert.ok(exp.files.some((f) => /\.pptx$/.test(f)));
       r = await j('/api/runs/' + runId); assert.strictEqual(r.reports[aud].status, 'done'); assert.ok(r.stages[idx].files.some((f) => /\.pptx$/.test(f)));

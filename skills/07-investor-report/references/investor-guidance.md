@@ -3,7 +3,7 @@
 ## Người đọc
 Người đánh giá chất lượng doanh nghiệp để quyết định đầu tư. Cần: *sinh lời trên vốn – chất lượng – rủi ro – định giá (nếu có)*, khách quan, có bằng chứng.
 
-## Thứ tự nội dung (bộ slide do script dựng — bạn viết lời cho từng trang)
+## Thứ tự nội dung (script dựng tài liệu dọc và slide — bạn viết lời, viết sâu)
 1. **Tóm tắt điều hành**: luận điểm chính + 4–6 KPI (ROE, ROA, biên ròng, vay/vốn chủ, FCF/CFO, tăng trưởng lãi).
 2. **Sinh lời & DuPont**: ROE đến từ đâu (biên / vòng quay / đòn bẩy)? Bền vững không? (`dupont_roe`)
 3. **Chất lượng lợi nhuận**: CFO so với lãi (`cash_conversion`), dồn tích (`accruals`), thu nhập bất thường.

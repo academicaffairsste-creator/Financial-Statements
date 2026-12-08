@@ -1,7 +1,7 @@
 ---
 name: investor-report
 title: Báo cáo cho Nhà đầu tư
-description: Tổng hợp phân tích Balance Sheet, Cash Flow, P&L thành bộ slide chi tiết cho nhà đầu tư (chất lượng lợi nhuận, ROE theo DuPont, dòng tiền, cấu trúc vốn, rủi ro, định giá nếu có giá cổ phiếu); xuất report.json để script dựng PDF và PowerPoint 16:9 theo chuẩn IBCS.
+description: Tổng hợp phân tích Balance Sheet, Cash Flow, P&L thành tài liệu chi tiết và bộ slide cho nhà đầu tư (chất lượng lợi nhuận, ROE theo DuPont, dòng tiền, cấu trúc vốn, rủi ro, định giá nếu có giá cổ phiếu); xuất report.json để script dựng PDF dạng dọc và PowerPoint 16:9 theo chuẩn IBCS.
 knowledge: fs-reading, fs-ibcs
 handoff: report.json
 ---
@@ -19,10 +19,10 @@ Nhà đầu tư cần biết **doanh nghiệp có đáng tin và bền vững kh
 | `assets/` | `report.example.json` (mẫu report.json), `evaluator.md` |
 | `scripts/` | `pre.js` (gom số liệu + danh mục biểu đồ), `post.js` (thay token số, chốt `report.resolved.json`; file `.pdf`/`.pptx` dựng khi người dùng bấm Xuất) |
 
-## Bố cục đầu ra (script dựng — `lib/fs-deck.js`)
-Bộ slide 16:9 theo `documents/Red Modern Financial Annual Report Presentation.pdf`, **màu của web** (burgundy · gold · kem), font Quicksand, biểu đồ IBCS, **không giới hạn số trang**:
-Bìa → Hồ sơ công ty (`profile`) → Mục đích báo cáo (`purpose`) → Nội dung → Tóm tắt + KPI + 3 nhóm chỉ số → **P&L** (biểu đồ + bảng khoản mục, biên & tăng trưởng) → **Cash Flow** (cầu nối tiền, CFO/CFI/CFF, FCF) → **Balance Sheet** (cơ cấu tài sản – nguồn vốn, bảng khoản mục, cầu nối vốn chủ) → DuPont → 3 bảng nhóm chỉ số của Analysis → các `sections` chủ đề → Luận điểm đầu tư (`theses`) → Việc cần theo dõi (`actions`) → Rủi ro → Giả định → Phụ lục chỉ số → Trang kết.
-Số liệu, bảng, biểu đồ, mức chấm do code dựng; bạn viết **lời** cho từng trang (thông điệp, gạch đầu dòng).
+## Bố cục đầu ra (script dựng, mẫu `Image/report template/template 2.jpg`: đen than · cam · trắng, font Quicksand, biểu đồ IBCS)
+- **PDF (`lib/fs-doc.js`)**: tài liệu A4 **dọc** để lưu trữ, không giới hạn số trang. Bìa → Thông điệp gửi nhà đầu tư (`letter`) → Mục lục → 01 Hồ sơ doanh nghiệp → 02 Tóm tắt điều hành → 03 Kết quả kinh doanh → 04 Dòng tiền → 05 Bảng cân đối & vốn → 06 Sinh lời trên vốn → 07 Chủ đề chuyên sâu → 08 Luận điểm & khuyến nghị → 09 Phụ lục → Bìa sau.
+- **PowerPoint (`lib/fs-deck.js`)**: 16:9, **ít chữ, nhiều biểu đồ**; mỗi slide một thông điệp (`message`) làm tiêu đề, kèm tối đa 3 ghi chú ngắn (câu đầu của `bullets`).
+Số liệu, bảng, biểu đồ, mức chấm do code dựng; bạn viết **lời**.
 
 ## Đầu vào (có trong prompt)
 - Hồ sơ công ty (đặc biệt "Điều nhà đầu tư quan tâm"), kết quả 3 nhánh đọc, **kết quả chặng Analysis (3 bảng nhóm chỉ số tốt/xấu — tables.json)**, **bảng chỉ số M# đầy đủ**, **danh mục biểu đồ**, người dùng chọn định dạng ở bước Xem trước & Xuất (bạn chỉ viết nội dung).
@@ -36,12 +36,19 @@ Số liệu, bảng, biểu đồ, mức chấm do code dựng; bạn viết **l
 <<<END FILE>>>
 ```
 Schema: `audience:"investor"`, `title`, `subtitle`, `headline`, `kpis` (**4–6** `{code, note}`), và:
-- `profile` (1–3 đoạn hồ sơ công ty dưới góc nhìn nhà đầu tư; dùng token cho số),
-- `purpose` (tuỳ chọn, đúng 3 `{title, text}` — mục đích của báo cáo; bỏ trống thì dùng mặc định),
-- `statements` — lời cho các trang báo cáo do code dựng: `pnl`, `cf`, `bs` mỗi mục `{message, detail, bullets[≤3]}` (`message` = thông điệp trang chính, `detail` = thông điệp trang chi tiết); `equity` và `dupont` `{message, bullets[≤3]}`,
-- `theses` (**3–6** luận điểm đầu tư `{title, text, codes[]}` — có cả điểm mạnh lẫn điều kiện làm luận điểm sai),
-- `sections` (**2–8** chủ đề bổ sung `{title, message, chart, bullets[≤6]}` — chọn biểu đồ chưa dùng ở trang báo cáo: `growth`, `turnover_days`, `liquidity`…),
-- `risks` (`{text, level, codes[]}` — **bắt buộc có**, nêu cả rủi ro dữ liệu), `actions` (**việc cần theo dõi**: `{text, why, priority}`), `assumptions[]`.
+- `letter` `{quote, paragraphs[4–6]}`: thông điệp gửi nhà đầu tư, tóm toàn bộ báo cáo.
+- `profile` (**3–5 đoạn**), `purpose` (tuỳ chọn, 3 `{title, text}`).
+- `statements`: `pnl`, `cf`, `bs`, `equity`, `dupont`, mỗi mục `{message, detail, analysis[4–6 đoạn], bullets[3], assessment[3–5], recommendations[2–4 {text, why, trigger}]}`.
+- `theses` (**3–6** `{title, text, breaks, codes[]}`; `text` 3–5 câu, `breaks` = điều kiện làm luận điểm sai).
+- `sections` (**3–8** `{title, message, chart, paragraphs[2–4], bullets[≤6], recommendations[]}`).
+- `risks` (**4–8** `{text, detail, monitor, level, codes[]}`, nêu cả rủi ro dữ liệu), `actions` (**5–8** `{text, why, trigger, priority}`).
+- `conclusion` (3–5 đoạn), `assumptions[]`.
+
+## Độ chi tiết (bắt buộc)
+- Đây là tài liệu lưu trữ: viết **đầy đủ, sâu**. Mỗi đoạn 3–6 câu theo mẫu **Con số → Ý nghĩa → Nguyên nhân khả dĩ (ghi `[Giả định]` nếu suy luận) → Hệ quả → Việc cần làm**.
+- Phần phân tích phải so nhiều kỳ (`{M12@năm}`), không chỉ kỳ cuối; chỉ ra điểm đảo chiều, kỳ bất thường, quan hệ giữa 3 báo cáo.
+- "Khuyến nghị" là **việc cần theo dõi hoặc cần hỏi ban điều hành**, có ngưỡng kích hoạt; không phải khuyến nghị mua/bán/giữ.
+- `message` ngắn (≤ 90 ký tự) vì dùng làm tiêu đề slide.
 
 ## Quy trình
 1. Đọc "điều nhà đầu tư quan tâm" (G#/Q# trong Company Profile) và các nhóm chỉ số Yếu / Cần theo dõi / Tốt ở chặng Analysis.
