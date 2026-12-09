@@ -133,6 +133,8 @@ test('Báo cáo Nhà đầu tư: mẫu 2, tài liệu A4 dọc đủ chương v�
   for (const t of ['Thông điệp', 'Mục lục', 'Tổng quan doanh nghiệp', 'Cầu nối tiền', 'Cầu nối vốn chủ', 'Thành phần DuPont', 'Chỉ số và lý do chấm', 'Luận điểm', 'Chỉ số và công thức', 'paginate(0)']) assert.ok(full.includes(t), 'thiếu: ' + t);
   assert.doesNotMatch(full.split('<script>')[0], /\{(M\d+|bs\.|pnl\.|cf\.)/, 'token đã được thay số');
   assert.ok(FR.previewHtml(dir, sd, 'investor', 3).includes('paginate(3)'));
+  const deck = require('../lib/fs-deck.js').buildDeck({}, require('../lib/fs-calc.js').compute(require('../lib/fs-store.js').load(dir), {}), {}, { THEME: {}, chartSpec: () => null, kpiList: () => [] });
+  for (const d of deck.filter((x) => x.type === 'chart' || x.type === 'variance')) assert.ok(d.facts.flat().length, 'slide biểu đồ có nhận xét: ' + d.message);
   const ex = await FR.exportReport(dir, sd, 'investor', ['pptx']); assert.deepStrictEqual(ex.errors, []); assert.ok(ex.slides >= 20, 'bộ slide đủ chi tiết: ' + ex.slides);
   assert.ok(fs.existsSync(path.join(sd, 'Bao-cao-Nha-dau-tu.pptx')));
   fs.rmSync(dir, { recursive: true, force: true });
