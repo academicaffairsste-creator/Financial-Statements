@@ -436,3 +436,16 @@ html.lite .lp .lp-card.rv-burst{animation:none}
 .rt-g td{background:var(--card2);font-weight:700;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
 .rt-code{font-size:10.5px;color:var(--mut);margin-right:4px}.rt-why{color:var(--mut);font-size:11.5px;max-width:320px}
 .rt-tr{margin-left:6px;font-size:10px;color:var(--mut)}.rt-tr.up{color:var(--ok)}.rt-tr.down{color:var(--err)}
+
+/* ---------- Footer: huy hiệu + logo StartTrain ở góc dưới bên phải; ảnh màu cho theme sáng, ảnh trắng cho theme tối ---------- */
+.site-foot{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap;padding:18px 4px 2px;border-top:1px solid var(--line)}
+.sf-l{display:flex;flex-direction:column;gap:2px;min-width:220px;color:var(--mut);font-size:13px}
+.sf-l b{font-size:16px;color:var(--ink)}.sf-l b span{color:var(--acc)}.sf-l small{font-size:11.5px;opacity:.85}
+.sf-r{display:flex;align-items:center;gap:22px;margin-left:auto}
+.sf-badges{height:52px;width:auto}.sf-logo{height:64px;width:auto}
+.sf-sep{width:1px;height:48px;background:var(--line)}
+.site-foot .dk{display:none}
+:root[data-theme=dark] .site-foot .lt{display:none}
+:root[data-theme=dark] .site-foot .dk{display:block}
+:root[data-theme=dark] .sf-badges,:root[data-theme=dark] .sf-logo{opacity:.92}
+@media (max-width:760px){.site-foot{justify-content:center;text-align:center}.sf-l{align-items:center}.sf-r{margin:0 auto;gap:14px}.sf-badges{height:40px}.sf-logo{height:52px}}
